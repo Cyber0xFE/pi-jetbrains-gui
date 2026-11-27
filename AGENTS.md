@@ -123,6 +123,11 @@ RPC schema 校验默认读取 `../pi`：
 - 文档、测试说明或计划文件的纯文本改动可以跳过插件构建，但交付时要明确说明未构建。
 - 不要为了验证而关闭或重启用户正在运行的 IDE；只报告构建排队结果，并提示用户自行重启后生效。
 
+## 发版与 GitHub Release
+
+- GitHub Release 默认发布**中英双语** notes：英文在前（`## What's New in X.Y.Z` + `### Features` / `### Fixes`），`---` 分隔后接中文（`## 本次更新（X.Y.Z）` + `### 新功能` / `### 修复`），末尾用 `### 安装 / Install` 双语写下载与安装方式；内容与 `build.gradle.kts` 的 `changeNotes` 保持一致（写法见 `docs/marketing/marketplace-listing.md` 第 5 节）。
+- Release 沿用既有形式：标题 `vX.Y.Z`、轻量 tag `vX.Y.Z` 指向发版提交、附上 `build/distributions/pi-jetbrains-gui-X.Y.Z.zip` 资产。
+
 ## Git 与安全
 
 - 提交信息优先使用简体中文；约定式前缀如 `feat:`、`fix:` 可保留英文。不要添加 `Co-Authored-By` 等未经要求的署名。
