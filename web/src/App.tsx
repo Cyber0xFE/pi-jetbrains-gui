@@ -18,6 +18,9 @@ import { EMPTY_SEARCH, selectedSearchSeed, type SearchState } from "./search";
 import type { Block } from "./state/sessionReducer";
 import type { ChatState } from "./state/sessionReducer";
 
+/** Notices are transient hints at the top; they hide themselves so they never pile up. */
+const NOTICE_VISIBLE_MS = 30_000;
+
 type Dialog = "sessions" | null;
 type SessionDialogTab = "sessions" | "tree";
 
@@ -93,6 +96,36 @@ function AppContent({ store, state }: { store: ChatStore; state: ChatState }): J
   const queueActionHintId = useId();
   const pendingPromptStartedAt = useRef<number | null>(null);
   const pendingPromptTimer = useRef<number | null>(null);
+  /** Auto-dismiss timers for the top notices, keyed by notice id. */
+  const noticeTimers = useRef(new Map<string, number>());
+
+  useEffect(() => {
+    const timers = noticeTimers.current;
+    for (const notice of state.notices) {
+      if (timers.has(notice.id)) continue;
+      timers.set(
+        notice.id,
+        window.setTimeout(() => {
+          timers.delete(notice.id);
+          store.dispatch({ kind: "dismissNotice", id: notice.id });
+        }, NOTICE_VISIBLE_MS),
+      );
+    }
+    // Manual dismissal (or a session reset) removes the notice; drop its pending timer too.
+    for (const [id, timer] of timers) {
+      if (state.notices.some((notice) => notice.id === id)) continue;
+      window.clearTimeout(timer);
+      timers.delete(id);
+    }
+  }, [state.notices, store]);
+
+  useEffect(() => {
+    const timers = noticeTimers.current;
+    return () => {
+      for (const timer of timers.values()) window.clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
 
   useEffect(() => {
     const finishPendingPrompt = (minimumVisible = true): void => {

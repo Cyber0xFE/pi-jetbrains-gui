@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import type { Inbound, Outbound } from "./types";
@@ -93,6 +93,27 @@ describe("App", () => {
 
     await waitFor(() => expect(root.getPropertyValue("--bg-image")).toBe("none"));
     expect(root.getPropertyValue("--bg-image-opacity")).toBe("0");
+  });
+
+  it("dismisses notices on their own after 30 seconds", async () => {
+    // Only fake timers and animation frames: the store batches renders into a rAF tick.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+    try {
+      render(<App />);
+
+      act(() => deliver({ type: "notice", level: "info", message: "TPS 65.3 tok/s" }));
+      act(() => vi.advanceTimersByTime(20));
+      expect(screen.getByText("TPS 65.3 tok/s")).toBeDefined();
+
+      // Notices stay visible well under the 30s lifetime.
+      act(() => vi.advanceTimersByTime(28_000));
+      expect(screen.getByText("TPS 65.3 tok/s")).toBeDefined();
+
+      act(() => vi.advanceTimersByTime(3_000));
+      expect(screen.queryByText("TPS 65.3 tok/s")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("renders history, streamed deltas, tool cards and notices", async () => {
