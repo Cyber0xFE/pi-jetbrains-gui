@@ -52,7 +52,7 @@ Several plugins put pi into a JetBrains IDE. This one is a full conversation sur
 - Browse pi commands with `/` and reference project files with `@`
 - Use `/btw <question>` to ask side questions at any time (inspired by Claude Code): the main task is not interrupted, the answer streams in a dismissible overlay, and the Q&A is not written into the main session history; typing `/btw` alone shows the most recent side Q&A. The overlay shows connecting and thinking stages, keeps the reasoning in a collapsed block you can expand, and offers a stop button that keeps the partial answer
 - Run shell commands from the input box like the pi TUI: `! <command>` executes it and keeps the output in the LLM context, `!! <command>` keeps the output out of the context; the command and its output render as a terminal-style card once it finishes, with a cancel button while it runs
-- Manually compact context, configure auto-compaction, and abort automatic retries
+- Manually compact context, configure auto-compaction, and abort automatic retries; each manual or automatic compaction is shown in the transcript as a collapsible `[compaction]` card with the token count and the summary, like the pi TUI
 - Support pi extension dialogs, notifications, status text, and status bar widgets
 - Jump files, URLs, terminal output, and diff locations directly into the IDE
 - Paste images into the input box and send them with your message

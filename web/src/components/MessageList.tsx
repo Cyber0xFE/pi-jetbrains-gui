@@ -1,5 +1,5 @@
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type JSX } from "react";
-import { normalizeTaggedBlocks, type Block, type ChatMessage, type ToolState } from "../state/sessionReducer";
+import { normalizeTaggedBlocks, type Block, type ChatMessage, type CompactionBlock, type ToolState } from "../state/sessionReducer";
 import { Markdown } from "./Markdown";
 import { CopyButton } from "./CopyButton";
 import { ToolCard } from "./tools/ToolCard";
@@ -765,6 +765,34 @@ function SkillInvocationView({ skill, fileReferences }: { skill: ParsedSkillBloc
   );
 }
 
+function CompactionCard({ block, fileReferences }: { block: CompactionBlock; fileReferences: readonly string[] }): JSX.Element {
+  const { t } = useI18n();
+  const [expanded, setExpanded] = useState(false);
+  const tokensBefore = typeof block.tokensBefore === "number" ? block.tokensBefore.toLocaleString() : null;
+  return (
+    <details className="compaction-card" open={expanded}>
+      <summary
+        onClick={(event) => {
+          // The controlled `open` prop drives the card; cancel the native toggle it would fight.
+          event.preventDefault();
+          setExpanded((current) => !current);
+        }}
+      >
+        <span className="compaction-card-label">[{t("compactionLabel")}]</span>
+        <span className="compaction-card-meta">
+          {tokensBefore === null ? t("contextCompacted") : t("compactedFromTokens", { tokens: tokensBefore })}
+        </span>
+        <span className="compaction-card-hint">({expanded ? t("clickToCollapse") : t("clickToExpand")})</span>
+      </summary>
+      {expanded && (
+        <div className="compaction-card-content">
+          <Markdown text={block.summary} streaming={false} fileReferences={fileReferences} />
+        </div>
+      )}
+    </details>
+  );
+}
+
 interface EditorContext {
   path: string;
   startLine: number;
@@ -1031,6 +1059,8 @@ function BlockView({ block, fileReferences, tools, streaming, thinkingLabel, dur
     }
     case "tool":
       return <ToolCard name={block.name} callId={block.callId} tool={tools[block.callId]} tools={tools} />;
+    case "compaction":
+      return <CompactionCard block={block} fileReferences={fileReferences} />;
     case "image":
       if (!block.data) {
         return <div className="image-omitted">{t("imageTooLarge")}</div>;

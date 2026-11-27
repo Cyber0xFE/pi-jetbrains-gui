@@ -780,3 +780,24 @@ it("shows 无结果 and no marks when the query matches nothing", () => {
   expect(view.container.querySelectorAll("mark.search-hit")).toHaveLength(0);
   expect(view.container.querySelector(".message-search-active")).toBeNull();
 });
+
+it("renders a collapsible compaction card", () => {
+  const messages: ChatMessage[] = [
+    {
+      id: "compaction-1",
+      role: "system",
+      blocks: [{ kind: "compaction", summary: "## Goal\nship it", tokensBefore: 46610 }],
+      timestamp: 1,
+      streaming: false,
+    },
+  ];
+  const view = render(
+    <MessageList messages={messages} tools={{}} loadingHistory={false} emptyHint="" thinkingLabel={null}
+      connecting={false} />,
+  );
+  expect(view.getByText("[compaction]")).toBeDefined();
+  expect(view.getByText(`Compacted from ${(46610).toLocaleString()} tokens`)).toBeDefined();
+  expect(view.queryByText(/ship it/)).toBeNull();
+  fireEvent.click(view.container.querySelector(".compaction-card summary")!);
+  expect(view.getByText(/ship it/)).toBeDefined();
+});

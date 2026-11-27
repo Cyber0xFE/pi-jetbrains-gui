@@ -43,7 +43,14 @@ export interface ImageBlock {
   mimeType: string;
 }
 
-export type Block = TextBlock | ThinkingBlock | ToolBlock | ImageBlock;
+export interface CompactionBlock {
+  kind: "compaction";
+  summary: string;
+  /** Estimated context tokens before the compaction; absent when the event omits it. */
+  tokensBefore?: number;
+}
+
+export type Block = TextBlock | ThinkingBlock | ToolBlock | ImageBlock | CompactionBlock;
 
 export interface ChatMessage {
   id: string;
@@ -865,11 +872,37 @@ function onCompactionEnd(state: ChatState, record: WireRecord): ChatState {
   const result = record.result as Record<string, unknown> | undefined;
   const before = typeof result?.tokensBefore === "number" ? result.tokensBefore : undefined;
   const after = typeof result?.estimatedTokensAfter === "number" ? result.estimatedTokensAfter : undefined;
+  const summary = typeof result?.summary === "string" ? result.summary : undefined;
   const detail =
     before !== undefined && after !== undefined
       ? `${Math.round(before / 1000)}k → ${Math.round(after / 1000)}k tokens`
       : "context compacted";
-  return withNotice(state, "info", detail);
+  const compacted = summary ? appendCompactionCard(state, summary, before) : state;
+  return withNotice(compacted, "info", detail);
+}
+
+/**
+ * Compaction has no `message_start`/`message_end`: the card is built from `compaction_end.result`,
+ * matching the compaction summary a reopened transcript replays. Skipping the append when the
+ * same summary is already rendered keeps a hydrated card from being duplicated.
+ */
+function appendCompactionCard(
+  state: ChatState,
+  summary: string,
+  tokensBefore: number | undefined,
+): ChatState {
+  const rendered = state.messages.some(
+    (message) => message.blocks.some((block) => block.kind === "compaction" && block.summary === summary),
+  );
+  if (rendered) return state;
+  const entry: ChatMessage = {
+    id: `compaction:${state.messages.length}:${Date.now()}`,
+    role: "system",
+    blocks: [{ kind: "compaction", summary, tokensBefore }],
+    timestamp: Date.now(),
+    streaming: false,
+  };
+  return { ...state, messages: [...state.messages, entry] };
 }
 
 /** `queue_update` replaces both pending queues; missing fields keep the previous ones. */
@@ -1102,6 +1135,12 @@ function splitTaggedText(text: string): Block[] {
 }
 
 export function blocksFromMessage(message: WireMessage): Block[] {
+  // A persisted compaction card has no `content`: its payload is `summary` + `tokensBefore`.
+  if (message.role === "compactionSummary") {
+    return typeof message.summary === "string" && message.summary.length > 0
+      ? [{ kind: "compaction", summary: message.summary, tokensBefore: message.tokensBefore }]
+      : [];
+  }
   const content = message.content;
   if (content === undefined) return [];
   if (typeof content === "string") {

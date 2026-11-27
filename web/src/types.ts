@@ -32,7 +32,14 @@ export type WireContent =
   | WireToolCallContent
   | { type: string; [key: string]: unknown };
 
-export type WireRole = "user" | "assistant" | "toolResult" | "system" | "bashExecution";
+export type WireRole =
+  | "user"
+  | "assistant"
+  | "toolResult"
+  | "system"
+  | "bashExecution"
+  /** Persisted compaction card, replayed by `get_messages`. */
+  | "compactionSummary";
 
 export interface WireMessage {
   role: WireRole;
@@ -52,6 +59,9 @@ export interface WireMessage {
   command?: string;
   output?: string;
   exitCode?: number;
+  /** `compactionSummary` fields: the summary that replaced the compacted history. */
+  summary?: string;
+  tokensBefore?: number;
   cancelled?: boolean;
   truncated?: boolean;
   excludeFromContext?: boolean;

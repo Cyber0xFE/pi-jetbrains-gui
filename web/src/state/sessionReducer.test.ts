@@ -601,6 +601,47 @@ describe("sessionReducer", () => {
     expect(state.notices[0]?.message).toContain("150k → 32k");
   });
 
+  it("renders compaction_end as a compaction card", () => {
+    const state = apply(initialState, records({
+      type: "compaction_end",
+      reason: "manual",
+      aborted: false,
+      willRetry: false,
+      result: { summary: "## Goal\nkeep shipping", firstKeptEntryId: "e1", tokensBefore: 46_610, estimatedTokensAfter: 12_000 },
+    }));
+
+    expect(state.messages).toHaveLength(1);
+    expect(state.messages[0]?.blocks).toEqual([
+      { kind: "compaction", summary: "## Goal\nkeep shipping", tokensBefore: 46_610 },
+    ]);
+
+    // A repeated event for the same summary must not stack another card.
+    const repeated = apply(state, records({
+      type: "compaction_end",
+      reason: "manual",
+      aborted: false,
+      willRetry: false,
+      result: { summary: "## Goal\nkeep shipping", firstKeptEntryId: "e1", tokensBefore: 46_610 },
+    }));
+    expect(repeated.messages).toHaveLength(1);
+  });
+
+  it("hydrates a persisted compactionSummary message as a card", () => {
+    const state = apply(
+      initialState,
+      inbound({
+        type: "history",
+        final: true,
+        messages: [{ role: "compactionSummary", summary: "condensed history", tokensBefore: 46_610, timestamp: 7 }],
+      }),
+    );
+
+    expect(state.messages).toHaveLength(1);
+    expect(state.messages[0]?.blocks).toEqual([
+      { kind: "compaction", summary: "condensed history", tokensBefore: 46_610 },
+    ]);
+  });
+
   it("tracks /btw side questions without touching the transcript", () => {
     const asked = apply(
       initialState,
