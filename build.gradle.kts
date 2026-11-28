@@ -103,18 +103,15 @@ intellijPlatform {
 
         // 写法与结构见 docs/marketing/marketplace-listing.md 第 5 节。
         changeNotes = """
-            <h2>What's New in 0.7.0</h2>
+            <h2>What's New in 0.7.1</h2>
             <h3>Features</h3>
             <ul>
-              <li><b>Custom models can now be edited and deleted:</b> hovering a model you added to <code>~/.pi/agent/models.json</code> reveals a pencil and a bin in the model popup. The pencil reopens the model form with every known field filled in (provider and model ID stay locked), and saving rewrites that entry in place: other provider fields are left as they are and the stored API key is only replaced when you type a new one. The bin turns into a red <b>confirm delete</b> in the same spot and needs a second click; afterwards pi restarts so the change takes effect (or, while pi is streaming, you are told it loads after the next restart). No more hand-editing JSON.</li>
-              <li><b>Token fields accept <code>k</code> shortcuts:</b> context window and max output tokens take <code>128k</code>, <code>8k</code> or <code>1.5K</code> as well as plain numbers, so you no longer have to count zeros.</li>
-              <li><b>The provider field is a combobox:</b> it lists the providers already in your model list, filtered as you type, and still accepts a new provider name.</li>
+              <li><b>Compaction is visible in the transcript:</b> every manual or automatic compaction now appears as a collapsible <code>[compaction]</code> card showing the token count before compaction and the summary pi wrote - the same information the pi TUI prints. Reopened sessions replay the persisted card instead of dropping it.</li>
+              <li><b>Top notices clean up after themselves:</b> the info/error hints at the top of the panel disappear after 30 seconds, so repeated notices no longer stack up over the conversation; they can still be dismissed by hand at any time.</li>
             </ul>
             <h3>Fixes</h3>
             <ul>
-              <li><b>The edit and delete icons no longer reserve space:</b> they stay hidden until you hover, select or keyboard-focus the row, so model names and provider details keep their full width instead of trailing off in empty space.</li>
-              <li><b>Settings can be opened again:</b> the Pi settings page now declares an id and a display name, so opening <b>Settings</b> no longer fails while loading the configurable.</li>
-              <li><b>Chinese wording follows pi:</b> context window and max output tokens now read <b>词元</b> instead of <b>令牌</b>, and the diff badge stays <code>diff</code>.</li>
+              <li><b>The webview works when the IDE runs as administrator on Windows:</b> Chromium refuses to start its browser process from an elevated IDE, which left the Pi panel blank. The plugin now detects an elevated IDE and adds the <code>--do-not-de-elevate</code> JCEF argument automatically; running the IDE as a normal user is still recommended.</li>
             </ul>
         """.trimIndent()
     }

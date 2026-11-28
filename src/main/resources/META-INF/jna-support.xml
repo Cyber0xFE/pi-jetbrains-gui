@@ -1,0 +1,5 @@
+<!-- Loaded only when the optional com.intellij.modules.jna dependency is present.
+     Intentionally empty: declaring the optional dependency already adds the JNA module to the
+     plugin classloader so ProcessElevation can reach Advapi32Util through reflection; no extra
+     extensions are needed here. -->
+<idea-plugin/>

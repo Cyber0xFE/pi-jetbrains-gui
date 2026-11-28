@@ -52,8 +52,9 @@
          older versions where the classes still live in the platform core. -->
     <depends optional="true" config-file="jcef-support.xml">com.intellij.modules.jcef</depends>
     <!-- Optional: JNA is used (through reflection) to detect an elevated Windows IDE so the JCEF
-         Chromium arguments can be adjusted; without it the plugin just treats the IDE as normal. -->
-    <depends optional="true">com.intellij.modules.jna</depends>
+         Chromium arguments can be adjusted; without it the plugin just treats the IDE as normal.
+         Optional dependencies must name a config-file, hence the empty jna-support.xml. -->
+    <depends optional="true" config-file="jna-support.xml">com.intellij.modules.jna</depends>
 
     <actions>
         <action id="dev.pi.jetbrains.ShowPiToolWindow" class="dev.pi.jetbrains.ui.ShowPiToolWindowAction">
