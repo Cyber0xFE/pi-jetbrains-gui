@@ -148,7 +148,7 @@ Shortcuts are written into the current IDE keymap; if the current keymap is read
 - Pi fails to start: make sure Node.js is `22.19.0` or later and check the Node.js path in settings; if pi was installed via npm, re-run `npm install -g @earendil-works/pi-coding-agent` if needed. Note that nvm users must install pi under the Node version actually used by the IDE, and fully restart the IDE so `PATH` changes take effect.
 - Abnormal messages or tool output: set a diagnostic log directory in settings, reproduce the issue, and attach the relevant logs plus your IDE version.
 - After changing proxy or Node.js settings: already started tabs restart their Pi processes and restore sessions, interrupting running tasks.
-- Blank WebView: rebuild the bundled frontend with `./gradlew buildPlugin` (on Windows use `gradlew.bat buildPlugin`) and confirm the target IDE supports JCEF.
+- Blank WebView: rebuild the bundled frontend with `./gradlew buildPlugin` (on Windows use `gradlew.bat buildPlugin`) and confirm the target IDE supports JCEF. On Windows, Chromium refuses to start its browser process when the IDE runs as administrator; the plugin detects an elevated IDE and adds the `--do-not-de-elevate` JCEF argument automatically (check `Applied JCEF compatibility settings ... elevated=true` in `idea.log`). Running the IDE as a normal user is still the recommended setup.
 
 ## Development
 

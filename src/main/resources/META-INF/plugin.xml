@@ -51,6 +51,9 @@
          to make com.intellij.ui.jcef.* visible to the plugin classloader, and silently skipped on
          older versions where the classes still live in the platform core. -->
     <depends optional="true" config-file="jcef-support.xml">com.intellij.modules.jcef</depends>
+    <!-- Optional: JNA is used (through reflection) to detect an elevated Windows IDE so the JCEF
+         Chromium arguments can be adjusted; without it the plugin just treats the IDE as normal. -->
+    <depends optional="true">com.intellij.modules.jna</depends>
 
     <actions>
         <action id="dev.pi.jetbrains.ShowPiToolWindow" class="dev.pi.jetbrains.ui.ShowPiToolWindowAction">
