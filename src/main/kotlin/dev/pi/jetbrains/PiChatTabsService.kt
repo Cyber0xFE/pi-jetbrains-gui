@@ -204,13 +204,14 @@ class PiChatTabsService(private val project: Project) : Disposable {
         java.io.File(a).canonicalPath == java.io.File(b).canonicalPath
     }.getOrDefault(a == b)
 
-    fun showToolWindow(prefill: String? = null) {
+    fun showToolWindow(prefill: String? = null, editor: com.intellij.openapi.editor.Editor? = null) {
         ApplicationManager.getApplication().invokeLater {
             if (project.isDisposed) return@invokeLater
             val window = ToolWindowManager.getInstance(project).getToolWindow("Pi") ?: return@invokeLater
             window.activate {
                 val panel = window.contentManager.selectedContent?.component as? ChatPanel ?: addTab(window)
                 if (prefill != null) panel.prefillComposer(prefill)
+                if (editor != null && !editor.isDisposed) panel.attachEditorSelection(editor)
                 panel.requestComposerFocus()
             }
         }

@@ -426,11 +426,20 @@ class PiChatService(private val project: Project) : Disposable {
     }
 
     fun refreshEditorContext() {
+        if (!PiSettings.get().getState().autoAttachSelection) return
         FileEditorManager.getInstance(project).selectedTextEditor?.let(::updateEditorContext)
             ?: setEditorContext(null)
     }
 
     private fun updateEditorContext(editor: Editor) {
+        if (!PiSettings.get().getState().autoAttachSelection) return
+        applyEditorSelection(editor)
+    }
+
+    /** Manually attaches the current selection, used when auto-attach is turned off. */
+    fun attachSelection(editor: Editor) = applyEditorSelection(editor)
+
+    private fun applyEditorSelection(editor: Editor) {
         val selection = editor.selectionModel
         if (!selection.hasSelection()) {
             setEditorContext(null)

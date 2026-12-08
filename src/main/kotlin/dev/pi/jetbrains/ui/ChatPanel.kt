@@ -103,6 +103,8 @@ class ChatPanel(
     fun isTaskRunning(): Boolean = service.status.value.let { it.isStreaming || it.isCompacting }
 
     fun prefillComposer(text: String) = service.prefillComposer(text)
+
+    fun attachEditorSelection(editor: com.intellij.openapi.editor.Editor) = service.attachSelection(editor)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val pending = LinkedBlockingQueue<JsonElement>(MAX_PENDING_RECORDS)

@@ -46,6 +46,8 @@ class PiSettings : PersistentStateComponent<PiSettings.State> {
         var approveBash: Boolean = false,
         var approveWrite: Boolean = false,
         var taskCompletionSoundEnabled: Boolean = true,
+        /** Automatically attach the editor selection to the chat; when off, attach it manually. */
+        var autoAttachSelection: Boolean = true,
         /** Base font size in the Pi chat webview, in CSS pixels. */
         var chatFontSize: Int = DEFAULT_CHAT_FONT_SIZE,
         /** Wheel scroll sensitivity in the Pi chat webview, in percent of the default speed. */

@@ -48,6 +48,7 @@ class PiSettingsConfigurable : Configurable {
     )
     private val logDirectory = JTextField()
     private val taskCompletionSound = JCheckBox()
+    private val autoAttachSelection = JCheckBox()
     private val chatFontSize = JSpinner(
         SpinnerNumberModel(
             PiSettings.DEFAULT_CHAT_FONT_SIZE,
@@ -420,6 +421,19 @@ class PiSettingsConfigurable : Configurable {
             taskCompletionSound.text = texts["taskSound"]
             taskCompletionSound.accessibleContext.accessibleName = texts["taskSoundAccessible"]
         }
+        register { texts ->
+            autoAttachSelection.text = texts["autoAttach"]
+            autoAttachSelection.toolTipText = texts["autoAttachTip"]
+            autoAttachSelection.accessibleContext.accessibleName = texts["autoAttach"]
+        }
+        form.add(autoAttachSelection.apply {
+            isOpaque = false
+        }, GridBagConstraints().apply {
+            gridx = 1
+            gridy = row++
+            anchor = GridBagConstraints.WEST
+            insets = Insets(3, 0, 3, 0)
+        })
         form.add(taskCompletionSound.apply {
             isOpaque = false
         }, GridBagConstraints().apply {
@@ -458,6 +472,7 @@ class PiSettingsConfigurable : Configurable {
             backgroundImage.text.trim() != state.backgroundImage ||
             backgroundImageOpacityValue() != state.backgroundImageOpacity ||
             taskCompletionSound.isSelected != state.taskCompletionSoundEnabled ||
+            autoAttachSelection.isSelected != state.autoAttachSelection ||
             panelShortcutValue != state.panelShortcut ||
             newTabShortcutValue != state.newTabShortcut ||
             closeTabShortcutValue != state.closeTabShortcut ||
@@ -492,6 +507,7 @@ class PiSettingsConfigurable : Configurable {
         state.backgroundImage = backgroundImage.text.trim()
         state.backgroundImageOpacity = backgroundImageOpacityValue()
         state.taskCompletionSoundEnabled = taskCompletionSound.isSelected
+        state.autoAttachSelection = autoAttachSelection.isSelected
         state.panelShortcut = panelShortcutValue
         state.newTabShortcut = newTabShortcutValue
         state.closeTabShortcut = closeTabShortcutValue
@@ -530,6 +546,7 @@ class PiSettingsConfigurable : Configurable {
             PiSettings.MAX_BACKGROUND_IMAGE_OPACITY,
         )
         taskCompletionSound.isSelected = state.taskCompletionSoundEnabled
+        autoAttachSelection.isSelected = state.autoAttachSelection
         panelShortcutValue = state.panelShortcut
         newTabShortcutValue = state.newTabShortcut
         closeTabShortcutValue = state.closeTabShortcut
@@ -674,6 +691,8 @@ class PiSettingsConfigurable : Configurable {
             "opacityHelp" to "背景图像的不透明度，0 为完全透明，100 为完全不透明。",
             "opacityTip" to "背景图像不透明度（0–100）",
             "opacityAccessible" to "Pi 背景图像不透明度",
+            "autoAttach" to "自动关联选中的代码上下文",
+            "autoAttachTip" to "<html>关闭后，需手动关联：选中代码后右键「发送到 Pi」，<br>或按打开 Pi 面板的快捷键（默认 Ctrl+Alt+K）。</html>",
             "taskSound" to "任务完成时播放声音",
             "taskSoundAccessible" to "任务完成时播放声音",
             "logLabel" to "日志目录（仅用于诊断）：",
@@ -755,6 +774,8 @@ class PiSettingsConfigurable : Configurable {
             "opacityHelp" to "Opacity of the background image: 0 is fully transparent, 100 is fully opaque.",
             "opacityTip" to "Background image opacity (0–100)",
             "opacityAccessible" to "Pi background image opacity",
+            "autoAttach" to "Automatically attach selected code as context",
+            "autoAttachTip" to "<html>When off, attach manually: select code and right-click \"发送到 Pi\",<br>or press the Open Pi panel shortcut (default Ctrl+Alt+K).</html>",
             "taskSound" to "Play a sound when a task completes",
             "taskSoundAccessible" to "Play a sound when a task completes",
             "logLabel" to "Log directory (diagnostics only):",
