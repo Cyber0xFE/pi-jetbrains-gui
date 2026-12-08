@@ -20,8 +20,8 @@ function HistoryHarness({ history, initialValue = "" }: { history: string[]; ini
       files={[]}
       onCompact={() => undefined}
       onOpenTree={() => undefined}
-      pendingContext={null}
-      onClearContext={() => undefined}
+      pendingContexts={[]}
+      onRemoveContext={() => undefined}
       images={[]}
       onAddImage={() => undefined}
       onRemoveImage={() => undefined}
@@ -46,8 +46,8 @@ it("opens pending images in a dismissible preview without removing them", () => 
       files={[]}
       onCompact={() => undefined}
       onOpenTree={() => undefined}
-      pendingContext={null}
-      onClearContext={() => undefined}
+      pendingContexts={[]}
+      onRemoveContext={() => undefined}
       images={[{ data: "aGVsbG8=", mimeType: "image/png" }]}
       onAddImage={() => undefined}
       onRemoveImage={onRemoveImage}
@@ -78,8 +78,8 @@ it("offers /btw as a built-in command when the composer starts with /", () => {
       files={[]}
       onCompact={() => undefined}
       onOpenTree={() => undefined}
-      pendingContext={null}
-      onClearContext={() => undefined}
+      pendingContexts={[]}
+      onRemoveContext={() => undefined}
       images={[]}
       onAddImage={() => undefined}
       onRemoveImage={() => undefined}
@@ -107,8 +107,8 @@ it("restores queued messages for editing with Alt+Up", () => {
       files={[]}
       onCompact={() => undefined}
       onOpenTree={() => undefined}
-      pendingContext={null}
-      onClearContext={() => undefined}
+      pendingContexts={[]}
+      onRemoveContext={() => undefined}
       images={[]}
       onAddImage={() => undefined}
       onRemoveImage={() => undefined}
@@ -139,8 +139,8 @@ it("tints the composer and shows a bash badge while the draft starts with !", ()
       files={[]}
       onCompact={() => undefined}
       onOpenTree={() => undefined}
-      pendingContext={null}
-      onClearContext={() => undefined}
+      pendingContexts={[]}
+      onRemoveContext={() => undefined}
       images={[]}
       onAddImage={() => undefined}
       onRemoveImage={() => undefined}
@@ -167,8 +167,8 @@ it("keeps the normal composer chrome for a mid-text exclamation mark", () => {
       files={[]}
       onCompact={() => undefined}
       onOpenTree={() => undefined}
-      pendingContext={null}
-      onClearContext={() => undefined}
+      pendingContexts={[]}
+      onRemoveContext={() => undefined}
       images={[]}
       onAddImage={() => undefined}
       onRemoveImage={() => undefined}
@@ -236,8 +236,8 @@ line draft"
       files={[]}
       onCompact={() => undefined}
       onOpenTree={() => undefined}
-      pendingContext={null}
-      onClearContext={() => undefined}
+      pendingContexts={[]}
+      onRemoveContext={() => undefined}
       images={[]}
       onAddImage={() => undefined}
       onRemoveImage={() => undefined}
@@ -256,4 +256,36 @@ line draft"
   input.setSelectionRange(0, 0);
   fireEvent.keyDown(input, { key: "ArrowUp" });
   expect(onChange).toHaveBeenCalledWith("saved prompt");
+});
+
+it("lists every pending editor context and removes only the clicked one", () => {
+  const onRemoveContext = vi.fn();
+  const view = render(
+    <Composer
+      value=""
+      onChange={() => undefined}
+      focusRequest={0}
+      onSend={() => undefined}
+      disabled={false}
+      busy={false}
+      commands={[]}
+      files={[]}
+      onCompact={() => undefined}
+      onOpenTree={() => undefined}
+      pendingContexts={["src/a.kt:1-2", "src/b.kt:5"]}
+      onRemoveContext={onRemoveContext}
+      images={[]}
+      onAddImage={() => undefined}
+      onRemoveImage={() => undefined}
+      onAbort={() => undefined}
+      onDequeue={() => undefined}
+    />,
+  );
+
+  expect(view.container.querySelectorAll(".context-attachment")).toHaveLength(2);
+  const removeButtons = view.getAllByRole("button", { name: "Remove selected code context" });
+  expect(removeButtons).toHaveLength(2);
+  fireEvent.click(removeButtons[1]!);
+  expect(onRemoveContext).toHaveBeenCalledTimes(1);
+  expect(onRemoveContext).toHaveBeenCalledWith(1);
 });

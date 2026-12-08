@@ -155,6 +155,31 @@ it("renders file-only editor context as a clickable file chip", () => {
   expect(view.queryByText("--- scripts/dump-rpc-schema.ts:8-18 ---")).toBeNull();
 });
 
+it("renders every attached editor context as its own chip above the prompt", () => {
+  const text = [
+    "--- src/a.kt:3-4 (buffer) ---\nval a = 1",
+    "--- src/b.kt:8 ---\n",
+    "解释一下这两段",
+  ].join("\n\n");
+  const view = render(
+    <MessageList
+      messages={[{ id: "multi-context", role: "user", blocks: [{ kind: "text", text }], timestamp: 1, streaming: false }]}
+      tools={{}}
+      loadingHistory={false}
+      emptyHint=""
+      thinkingLabel={null}
+      connecting={false}
+    />,
+  );
+
+  expect(view.container.querySelectorAll(".message-editor-context")).toHaveLength(2);
+  expect(view.getByRole("button", { name: "Open src/a.kt and select lines 3-4" })).toBeDefined();
+  expect(view.container.querySelector(".message-editor-context-selection")?.textContent).toBe("val a = 1");
+  const body = view.container.querySelector(".message-user-body")?.textContent ?? "";
+  expect(body).toContain("解释一下这两段");
+  expect(body).not.toContain("--- src/");
+});
+
 it("collapses expanded skill instructions and keeps the user request visible", () => {
   const text = [
     '<skill name="drawio-skill" location="C:\\Users\\Bebop\\.pi\\skills\\drawio-skill\\SKILL.md">',

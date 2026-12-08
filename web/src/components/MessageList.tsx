@@ -680,7 +680,9 @@ function MessageView({ message, fileReferences, previousAssistantModel, tools, t
       className={`message message-${message.role}${contextualText ? " message-user-with-context" : ""}${searchActiveMessage ? " message-search-active" : ""}`}
       data-message-id={message.id}
     >
-      {contextualText && <EditorContextView context={contextualText.context} />}
+      {contextualText && contextualText.contexts.map((context, index) => (
+        <EditorContextView key={index} context={context} />
+      ))}
       {showUserBody && <div className={message.role === "user"
         ? `message-user-content${contextualText ? " message-user-body" : ""}` : undefined}>
         {message.blocks.map((block, index) => {
@@ -801,41 +803,37 @@ interface EditorContext {
   selection: string;
 }
 
-function findEditorContext(blocks: Block[]): { block: Extract<Block, { kind: "text" }>; context: EditorContext; prompt: string } | null {
+/** Parses the leading `--- path:lines ---` context segments (one per attached selection) of a user message. */
+function findEditorContext(blocks: Block[]): { block: Extract<Block, { kind: "text" }>; contexts: EditorContext[]; prompt: string } | null {
   const block = blocks.find((candidate): candidate is Extract<Block, { kind: "text" }> => candidate.kind === "text");
   if (!block) return null;
-  const header = /^--- (.+):(\d+)(?:-(\d+))?( \(buffer\))? ---\r?\n/.exec(block.text);
-  if (!header) return null;
-
-  const remainder = block.text.slice(header[0].length);
-  const separator = /\r?\n\r?\n/.exec(remainder);
-  if (!separator || separator.index === undefined) {
-    // Saved-file context has no selection text or follow-up prompt, so the payload ends
-    // immediately after the header's newline. Render it as a file chip instead of Markdown.
-    if (remainder.trim().length > 0) return null;
-    return {
-      block,
-      context: {
-        path: header[1] ?? "",
-        startLine: Number(header[2]),
-        endLine: header[3] ? Number(header[3]) : null,
-        buffer: Boolean(header[4]),
-        selection: "",
-      },
-      prompt: "",
-    };
-  }
-  return {
-    block,
-    context: {
+  const contexts: EditorContext[] = [];
+  let rest = block.text;
+  for (;;) {
+    const header = /^--- (.+):(\d+)(?:-(\d+))?( \(buffer\))? ---\r?\n/.exec(rest);
+    if (!header) break;
+    const remainder = rest.slice(header[0].length);
+    const base = {
       path: header[1] ?? "",
       startLine: Number(header[2]),
       endLine: header[3] ? Number(header[3]) : null,
       buffer: Boolean(header[4]),
-      selection: remainder.slice(0, separator.index).trim(),
-    },
-    prompt: remainder.slice(separator.index + separator[0].length),
-  };
+    };
+    const separator = /\r?\n\r?\n/.exec(remainder);
+    if (!separator || separator.index === undefined) {
+      // Saved-file context has no selection text or follow-up prompt, so the payload ends
+      // immediately after the header's newline. Render it as a file chip instead of Markdown.
+      if (remainder.trim().length > 0) break;
+      contexts.push({ ...base, selection: "" });
+      rest = "";
+      break;
+    }
+    contexts.push({ ...base, selection: remainder.slice(0, separator.index).trim() });
+    // A saved-file context ends with a newline, so the join adds one more blank line before the next segment.
+    rest = remainder.slice(separator.index + separator[0].length).replace(/^(?:\r?\n)+/, "");
+  }
+  if (contexts.length === 0) return null;
+  return { block, contexts, prompt: rest };
 }
 
 function EditorContextView({ context }: { context: EditorContext }): JSX.Element {

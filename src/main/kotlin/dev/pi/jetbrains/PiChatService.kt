@@ -108,7 +108,7 @@ class PiChatService(private val project: Project) : Disposable {
         val contextWindow: Long? = null,
         val context: StatusUsage? = null,
         val retry: RetryInfo? = null,
-        val pendingContext: String? = null,
+        val pendingContexts: List<String> = emptyList(),
     )
 
     private val _status = MutableStateFlow(Status())
@@ -127,7 +127,7 @@ class PiChatService(private val project: Project) : Disposable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val fileRefresher = ToolFileRefresher(project)
     @Volatile
-    private var editorContext: String? = null
+    private var editorContexts: List<String> = emptyList()
     private val selectionListener = object : SelectionListener {
         override fun selectionChanged(event: SelectionEvent) {
             if (event.editor.project == project) updateEditorContext(event.editor)
@@ -183,7 +183,7 @@ class PiChatService(private val project: Project) : Disposable {
             Status(
                 phase = Phase.STARTING,
                 message = "resolving node and pi",
-                pendingContext = editorContext?.let(::contextPreview),
+                pendingContexts = editorContexts.map(::contextPreview),
             )
         }
 
@@ -388,7 +388,10 @@ class PiChatService(private val project: Project) : Disposable {
         images: List<RpcImage> = emptyList(),
         streamingBehavior: String? = null,
     ): RpcResponse {
-        val context = editorContext
+        val contexts = editorContexts
+        // Manually attached contexts are one-shot: once sent they leave the composer.
+        if (!PiSettings.get().getState().autoAttachSelection) clearEditorContext()
+        val context = contexts.joinToString("\n\n")
         val fullMessage = when {
             context.isNullOrBlank() -> message
             message.isBlank() -> context
@@ -410,12 +413,16 @@ class PiChatService(private val project: Project) : Disposable {
         return ProjectFileCollector.collect(base)
     }
 
-    fun setEditorContext(context: String?) {
-        editorContext = context?.takeIf { it.isNotBlank() }
-        _status.update { it.copy(pendingContext = editorContext?.let(::contextPreview)) }
+    private fun setEditorContexts(contexts: List<String>) {
+        editorContexts = contexts.filter { it.isNotBlank() }
+        _status.update { it.copy(pendingContexts = editorContexts.map(::contextPreview)) }
     }
 
-    fun clearEditorContext() = setEditorContext(null)
+    fun clearEditorContext() = setEditorContexts(emptyList())
+
+    /** Removes one queued context by its position in the composer. */
+    fun removeEditorContext(index: Int) =
+        setEditorContexts(editorContexts.filterIndexed { i, _ -> i != index })
 
     fun prefillComposer(text: String) {
         if (text.isNotBlank()) _prefill.value = text
@@ -428,7 +435,7 @@ class PiChatService(private val project: Project) : Disposable {
     fun refreshEditorContext() {
         if (!PiSettings.get().getState().autoAttachSelection) return
         FileEditorManager.getInstance(project).selectedTextEditor?.let(::updateEditorContext)
-            ?: setEditorContext(null)
+            ?: setEditorContexts(emptyList())
     }
 
     private fun updateEditorContext(editor: Editor) {
@@ -436,21 +443,21 @@ class PiChatService(private val project: Project) : Disposable {
         applyEditorSelection(editor)
     }
 
-    /** Manually attaches the current selection, used when auto-attach is turned off. */
-    fun attachSelection(editor: Editor) = applyEditorSelection(editor)
+    /** Manually attaches the current selection after the earlier ones; an identical context is skipped. */
+    fun attachSelection(editor: Editor) {
+        val context = buildEditorContext(editor) ?: return
+        if (context !in editorContexts) setEditorContexts(editorContexts + context)
+    }
 
-    private fun applyEditorSelection(editor: Editor) {
+    /** Auto-attach keeps only the current selection, replacing whatever was queued. */
+    private fun applyEditorSelection(editor: Editor) =
+        setEditorContexts(listOfNotNull(buildEditorContext(editor)))
+
+    private fun buildEditorContext(editor: Editor): String? {
         val selection = editor.selectionModel
-        if (!selection.hasSelection()) {
-            setEditorContext(null)
-            return
-        }
+        if (!selection.hasSelection()) return null
         val document = editor.document
-        val file = FileDocumentManager.getInstance().getFile(document)
-        if (file == null) {
-            setEditorContext(null)
-            return
-        }
+        val file = FileDocumentManager.getInstance().getFile(document) ?: return null
         val startOffset = selection.selectionStart
         val endOffset = selection.selectionEnd.coerceAtMost(document.textLength)
         val startLine = document.getLineNumber(startOffset)
@@ -467,7 +474,7 @@ class PiChatService(private val project: Project) : Disposable {
             append(if (unsaved) " (buffer) ---\n" else " ---\n")
             if (unsaved) append(document.getText(com.intellij.openapi.util.TextRange(startOffset, endOffset)))
         }
-        setEditorContext(context)
+        return context
     }
 
     private fun contextPreview(context: String): String {

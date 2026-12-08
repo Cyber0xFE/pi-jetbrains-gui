@@ -276,7 +276,7 @@ function AppContent({ store, state }: { store: ChatStore; state: ChatState }): J
   const send = useCallback(
     (followUp = false) => {
       const text = draft.trim();
-      if (text.length === 0 && images.length === 0 && !state.status.pendingContext) return;
+      if (text.length === 0 && images.length === 0 && !state.status.pendingContexts?.length) return;
       // `/btw` keeps the main transcript untouched: bare `/btw` re-opens the last side question,
       // otherwise the question goes to the host's print-mode runner, never to the session.
       if (text === "/btw") {
@@ -332,7 +332,7 @@ function AppContent({ store, state }: { store: ChatStore; state: ChatState }): J
         });
       });
     },
-    [draft, images, state.status.pendingContext, state.status.isStreaming, store],
+    [draft, images, state.status.pendingContexts, state.status.isStreaming, store],
   );
 
   const abort = useCallback(() => post({ type: "abort" }), []);
@@ -623,8 +623,8 @@ function AppContent({ store, state }: { store: ChatStore; state: ChatState }): J
         files={state.files}
         onCompact={() => post({ type: "compact" })}
         onOpenTree={openTree}
-        pendingContext={state.status.pendingContext}
-        onClearContext={() => post({ type: "clear_context" })}
+        pendingContexts={state.status.pendingContexts ?? []}
+        onRemoveContext={(index) => post({ type: "remove_context", index })}
         images={images}
         onAddImage={(image) => setImages((current) => [...current, image].slice(-4))}
         onRemoveImage={(index) => setImages((current) => current.filter((_, imageIndex) => imageIndex !== index))}

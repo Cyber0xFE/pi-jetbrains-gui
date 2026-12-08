@@ -398,7 +398,7 @@ class ChatPanel(
             }
             "prompt" -> {
                 val text = message.message.orEmpty()
-                if (text.isBlank() && message.images.isEmpty() && service.status.value.pendingContext == null) return
+                if (text.isBlank() && message.images.isEmpty() && service.status.value.pendingContexts.isEmpty()) return
                 val images = message.images.map { RpcImage(data = it.data, mimeType = it.mimeType) }
                 val behavior = message.streamingBehavior?.takeIf { it == "steer" || it == "followUp" }
                 scope.launch { request { service.prompt(text, images, behavior) } }
@@ -640,6 +640,7 @@ class ChatPanel(
             "get_commands" -> scope.launch { sendCommands() }
             "list_files" -> refreshProjectFiles()
             "clear_context" -> service.clearEditorContext()
+            "remove_context" -> message.index?.let { service.removeEditorContext(it) }
 
             // ---- `!` shell escape (pi TUI bash mode) -----------------------------------------
             "bash" -> {

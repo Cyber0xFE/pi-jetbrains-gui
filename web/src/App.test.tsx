@@ -743,7 +743,7 @@ describe("App", () => {
     deliver(
       {
         type: "status",
-        status: { phase: "running", message: "ready", model: "m", pendingContext: "src/main.kt:4-6" },
+        status: { phase: "running", message: "ready", model: "m", pendingContexts: ["src/main.kt:4-6"] },
       },
     );
 

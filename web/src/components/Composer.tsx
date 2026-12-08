@@ -20,8 +20,9 @@ interface Props {
   files: string[];
   onCompact: () => void;
   onOpenTree: () => void;
-  pendingContext?: string | null;
-  onClearContext: () => void;
+  /** Queued editor contexts (one preview per attached selection), oldest first. */
+  pendingContexts?: string[];
+  onRemoveContext: (index: number) => void;
   images: PromptImage[];
   onAddImage: (image: PromptImage) => void;
   onRemoveImage: (index: number) => void;
@@ -53,8 +54,8 @@ export function Composer({
   files,
   onCompact,
   onOpenTree,
-  pendingContext,
-  onClearContext,
+  pendingContexts = [],
+  onRemoveContext,
   images,
   onAddImage,
   onRemoveImage,
@@ -303,23 +304,23 @@ export function Composer({
     onSend(event.altKey);
   };
 
-  const canSend = value.trim().length > 0 || images.length > 0 || Boolean(pendingContext);
+  const canSend = value.trim().length > 0 || images.length > 0 || pendingContexts.length > 0;
   // With room to steer, the corner button queues the message; otherwise it stops the run.
   const showStop = busy && (!steering || !canSend);
   // Like the pi TUI's bash-mode editor tint: a leading `!` runs as a shell command.
   const bashMode = value.trimStart().startsWith("!");
   return (
     <div className="composer">
-      {pendingContext && (
-        <div className="context-attachment" title={pendingContext}>
+      {pendingContexts.map((context, index) => (
+        <div className="context-attachment" title={context} key={`${index}:${context}`}>
           <span className="context-attachment-icon">⌁</span>
-          <span className="context-attachment-label">{pendingContext}</span>
+          <span className="context-attachment-label">{context}</span>
           <span className="context-attachment-hint">{t("selectedCode")}</span>
-          <button type="button" className="context-attachment-remove" onClick={onClearContext} aria-label={t("removeSelectedCode")}>
+          <button type="button" className="context-attachment-remove" onClick={() => onRemoveContext(index)} aria-label={t("removeSelectedCode")}>
             ×
           </button>
         </div>
-      )}
+      ))}
       {images.length > 0 && (
         <div className="composer-images" aria-label={t("attachedImages")}>
           {images.map((image, index) => (

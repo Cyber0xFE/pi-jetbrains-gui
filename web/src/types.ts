@@ -187,7 +187,7 @@ export interface WireStatus {
   contextWindow?: number | null;
   context?: ContextUsage | null;
   retry?: WireRetry | null;
-  pendingContext?: string | null;
+  pendingContexts?: string[];
 }
 
 /** One row of the session list (plan M3.2). */
@@ -350,5 +350,6 @@ export type Outbound =
   | { type: "get_commands" }
   | { type: "list_files" }
   | { type: "clear_context" }
+  | { type: "remove_context"; index: number }
   | { type: "clear_queue" }
   | { type: "send_queued"; queued: Array<{ text: string; kind: "steering" | "followUp" }> };

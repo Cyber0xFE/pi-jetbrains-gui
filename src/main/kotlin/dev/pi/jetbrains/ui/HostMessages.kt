@@ -56,7 +56,7 @@ data class HostStatus(
     val usage: HostUsage? = null,
     val context: HostContextUsage? = null,
     val retry: HostRetry? = null,
-    val pendingContext: String? = null,
+    val pendingContexts: List<String> = emptyList(),
 ) {
     companion object {
         fun from(status: PiChatService.Status): HostStatus = HostStatus(
@@ -90,7 +90,7 @@ data class HostStatus(
             retry = status.retry?.let {
                 HostRetry(it.attempt, it.maxAttempts, it.delayMs, it.errorMessage)
             },
-            pendingContext = status.pendingContext,
+            pendingContexts = status.pendingContexts,
         )
     }
 }
@@ -384,6 +384,8 @@ data class ClientMessage(
     val sessionId: String? = null,
     /** Session title for `set_session_name`. */
     val name: String? = null,
+    /** `remove_context`: zero-based position of the queued editor context to drop. */
+    val index: Int? = null,
     /** `/btw` side question text. */
     val question: String? = null,
     /** `bash` shell escape: request correlation id echoed back in `bash_result`. */
