@@ -426,22 +426,39 @@ class PiSettingsConfigurable : Configurable {
             autoAttachSelection.toolTipText = texts["autoAttachTip"]
             autoAttachSelection.accessibleContext.accessibleName = texts["autoAttach"]
         }
-        form.add(autoAttachSelection.apply {
-            isOpaque = false
-        }, GridBagConstraints().apply {
-            gridx = 1
-            gridy = row++
-            anchor = GridBagConstraints.WEST
-            insets = Insets(3, 0, 3, 0)
-        })
-        form.add(taskCompletionSound.apply {
-            isOpaque = false
-        }, GridBagConstraints().apply {
-            gridx = 1
-            gridy = row++
-            anchor = GridBagConstraints.WEST
-            insets = Insets(3, 0, 10, 0)
-        })
+        fun addCheckboxRow(labelKey: String, checkbox: JCheckBox, descriptionKey: String, bottomInset: Int) {
+            val label = JLabel().apply {
+                border = JBUI.Borders.empty(0, 0, 0, 16)
+            }
+            register { texts -> label.text = texts[labelKey] }
+            form.add(label, GridBagConstraints().apply {
+                gridx = 0
+                gridy = row
+                anchor = GridBagConstraints.NORTHWEST
+                insets = Insets(5, 0, 0, 0)
+            })
+            form.add(checkbox.apply {
+                isOpaque = false
+            }, GridBagConstraints().apply {
+                gridx = 1
+                gridy = row++
+                anchor = GridBagConstraints.WEST
+                insets = Insets(3, 0, 0, 0)
+            })
+            val description = JLabel().apply {
+                foreground = UIUtil.getContextHelpForeground()
+                font = font.deriveFont(font.size2D - 1f)
+            }
+            register { texts -> description.text = texts[descriptionKey] }
+            form.add(description, GridBagConstraints().apply {
+                gridx = 1
+                gridy = row++
+                anchor = GridBagConstraints.WEST
+                insets = Insets(0, UIUtil.getCheckBoxTextHorizontalOffset(checkbox), bottomInset, 0)
+            })
+        }
+        addCheckboxRow("autoAttachLabel", autoAttachSelection, "autoAttachHelp", 6)
+        addCheckboxRow("taskSoundLabel", taskCompletionSound, "taskSoundHelp", 10)
 
         addSection("sectionDiagnostics")
         addField("logLabel", logDirectory, "logHelp")
@@ -693,8 +710,12 @@ class PiSettingsConfigurable : Configurable {
             "opacityAccessible" to "Pi 背景图像不透明度",
             "autoAttach" to "自动关联选中的代码上下文",
             "autoAttachTip" to "<html>关闭后，需手动关联：选中代码后右键「发送到 Pi」，<br>或按打开 Pi 面板的快捷键（默认 Ctrl+Alt+K）。</html>",
+            "autoAttachLabel" to "编辑器：",
+            "autoAttachHelp" to "选中编辑器代码时，自动作为上下文附加到输入框。",
+            "taskSoundLabel" to "通知：",
             "taskSound" to "任务完成时播放声音",
             "taskSoundAccessible" to "任务完成时播放声音",
+            "taskSoundHelp" to "Pi 完成任务后播放提示音。",
             "logLabel" to "日志目录（仅用于诊断）：",
             "logHelp" to "仅在需要排查问题时写入日志目录；留空则不保存诊断日志。",
             "chooserTitle" to "选择背景图像",
@@ -776,8 +797,12 @@ class PiSettingsConfigurable : Configurable {
             "opacityAccessible" to "Pi background image opacity",
             "autoAttach" to "Automatically attach selected code as context",
             "autoAttachTip" to "<html>When off, attach manually: select code and right-click \"发送到 Pi\",<br>or press the Open Pi panel shortcut (default Ctrl+Alt+K).</html>",
+            "autoAttachLabel" to "Editor:",
+            "autoAttachHelp" to "When code is selected in the editor, attach it to the input box as context automatically.",
+            "taskSoundLabel" to "Notifications:",
             "taskSound" to "Play a sound when a task completes",
             "taskSoundAccessible" to "Play a sound when a task completes",
+            "taskSoundHelp" to "Play a notification sound when Pi finishes a task.",
             "logLabel" to "Log directory (diagnostics only):",
             "logHelp" to "Write diagnostic logs only when troubleshooting; leave empty to disable diagnostic logging.",
             "chooserTitle" to "Choose background image",
