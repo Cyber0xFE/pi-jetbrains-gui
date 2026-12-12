@@ -103,15 +103,28 @@ intellijPlatform {
 
         // 写法与结构见 docs/marketing/marketplace-listing.md 第 5 节。
         changeNotes = """
-            <h2>What's New in 0.7.1</h2>
+            <h2>What's New in 0.8.0</h2>
             <h3>Features</h3>
             <ul>
-              <li><b>Compaction is visible in the transcript:</b> every manual or automatic compaction now appears as a collapsible <code>[compaction]</code> card showing the token count before compaction and the summary pi wrote - the same information the pi TUI prints. Reopened sessions replay the persisted card instead of dropping it.</li>
-              <li><b>Top notices clean up after themselves:</b> the info/error hints at the top of the panel disappear after 30 seconds, so repeated notices no longer stack up over the conversation; they can still be dismissed by hand at any time.</li>
+              <li><b>Choose how selected code becomes context:</b> a new setting controls whether the current editor selection is attached automatically. It is enabled by default; turn it off to attach code manually from the editor context menu or with the Open Pi panel shortcut.</li>
+              <li><b>Queue several code selections in one message:</b> each manual send adds another context chip above the input box instead of replacing the previous one. Duplicate selections are skipped, every chip can be removed individually, and the sent message displays one clickable context card per selection.</li>
+              <li><b>Clearer settings:</b> the editor-context and task-completion-sound options now have left-side labels and short gray descriptions, making them easier to scan in both Chinese and English.</li>
             </ul>
             <h3>Fixes</h3>
             <ul>
-              <li><b>The webview works when the IDE runs as administrator on Windows:</b> Chromium refuses to start its browser process from an elevated IDE, which left the Pi panel blank. The plugin now detects an elevated IDE and adds the <code>--do-not-de-elevate</code> JCEF argument automatically; running the IDE as a normal user is still recommended.</li>
+              <li><b>Manual contexts no longer linger after sending:</b> when automatic attachment is disabled, queued selections are cleared after they are sent with the next message, so stale code is not attached again by accident.</li>
+            </ul>
+            <hr/>
+            <h2>本次更新（0.8.0）</h2>
+            <h3>新功能</h3>
+            <ul>
+              <li><b>自由选择选中代码的关联方式：</b>新增设置项，可控制是否自动关联编辑器中选中的代码。默认开启；关闭后，可通过编辑器右键菜单或「打开 Pi 面板」快捷键手动关联。</li>
+              <li><b>一条消息可附带多段代码上下文：</b>每次手动发送都会在输入框上方追加一个上下文标签，不再替换之前的内容。重复选区会自动跳过，每个标签都可单独删除，发送后的消息会为每段选区显示一张可点击的上下文卡片。</li>
+              <li><b>设置页更清晰：</b>「编辑器」和「通知」两个复选框补充了左侧标签与灰色说明文字，中英文界面下都更容易看懂。</li>
+            </ul>
+            <h3>修复</h3>
+            <ul>
+              <li><b>手动上下文发送后不再残留：</b>关闭自动关联后，排队中的代码会随下一条消息发送并自动清空，避免旧代码被误带入后续消息。</li>
             </ul>
         """.trimIndent()
     }
