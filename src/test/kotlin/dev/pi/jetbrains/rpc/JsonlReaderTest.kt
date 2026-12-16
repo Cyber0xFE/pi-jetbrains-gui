@@ -57,11 +57,13 @@ class JsonlReaderTest {
     }
 
     @Test
-    fun `reports an over-long record and stops reading`() {
-        val records = read("abcdefghij\nsecond\n", maxLineChars = 5)
+    fun `skips an over-long record and keeps reading`() {
+        val records = read("abcdefghij\nok\n", maxLineChars = 5)
 
-        assertTrue(records.lines.isEmpty())
-        assertTrue(records.error is RpcLineTooLongException, "expected line-too-long, got ${records.error}")
+        assertEquals(listOf("ok"), records.lines)
+        val error = records.error
+        assertTrue(error is RpcLineTooLongException, "expected line-too-long, got $error")
+        assertEquals("abcde", (error as RpcLineTooLongException).head)
     }
 
     @Test

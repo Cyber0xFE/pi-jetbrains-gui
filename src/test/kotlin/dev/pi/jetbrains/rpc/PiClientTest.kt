@@ -155,6 +155,23 @@ class PiClientTest {
     }
 
     @Test
+    fun `skips an oversized response and keeps answering later requests`() = runBlocking {
+        val client = startClient(maxRecordChars = 1024)
+
+        val deferred = client.send(RpcCommand(type = "oversized_response"), timeout = Duration.ofSeconds(5))
+
+        val failure = assertFailsWith<PiRecordTooLargeException> {
+            withTimeout(TIMEOUT_MS) { deferred.await() }
+        }
+        assertEquals("oversized_response", failure.commandType)
+        assertEquals("req-1", failure.requestId)
+        assertEquals(1024, failure.limit)
+
+        val response = withTimeout(TIMEOUT_MS) { client.send(RpcCommand(type = "get_state")).await() }
+        assertTrue(response.success, "response was $response")
+    }
+
+    @Test
     fun `fails pending requests when the process exits`() = runBlocking {
         val client = startClient()
 
@@ -255,6 +272,7 @@ class PiClientTest {
         onExit: (Int?) -> Unit = {},
         requestTimeout: Duration = Duration.ofSeconds(30),
         environment: Map<String, String> = emptyMap(),
+        maxRecordChars: Int = JsonlReader.DEFAULT_MAX_LINE_CHARS,
     ): PiClient {
         val script = copyScript()
         val process = PiProcess(
@@ -262,6 +280,7 @@ class PiClientTest {
             workDir = tempDir,
             environment = environment,
             log = { println("[fake-pi] $it") },
+            maxRecordChars = maxRecordChars,
         )
         val created = PiClient(
             process = process,

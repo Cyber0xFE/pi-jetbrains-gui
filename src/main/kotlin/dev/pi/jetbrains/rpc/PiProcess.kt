@@ -17,6 +17,7 @@ class PiProcess(
     private val workDir: Path,
     private val environment: Map<String, String> = emptyMap(),
     private val log: (String) -> Unit = {},
+    private val maxRecordChars: Int = JsonlReader.DEFAULT_MAX_LINE_CHARS,
 ) {
     enum class State { NEW, RUNNING, STOPPING, EXITED }
 
@@ -44,6 +45,7 @@ class PiProcess(
         onStdoutLine: (String) -> Unit,
         onStderrLine: (String) -> Unit,
         onExit: (Int?) -> Unit,
+        onOversizedRecord: (head: String, limit: Int) -> Unit = { _, _ -> },
     ): Boolean {
         synchronized(lock) {
             if (state == State.RUNNING || state == State.STOPPING) {
@@ -76,8 +78,16 @@ class PiProcess(
         thread(name = "pi-stdout-${started.pid()}", isDaemon = true) {
             JsonlReader(
                 input = started.inputStream,
+                maxLineChars = maxRecordChars,
                 onLine = onStdoutLine,
-                onError = { log("stdout reader stopped: ${it.message}") },
+                onError = { error ->
+                    if (error is RpcLineTooLongException) {
+                        log("skipping oversized RPC record (${error.limit} char limit)")
+                        onOversizedRecord(error.head, error.limit)
+                    } else {
+                        log("stdout reader stopped: ${error.message}")
+                    }
+                },
             ).run()
         }
 

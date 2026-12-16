@@ -537,7 +537,7 @@ class PiChatService(private val project: Project) : Disposable {
 
     /** Full transcript from `get_messages`, used to hydrate the webview on open. */
     suspend fun messages(): List<JsonElement> {
-        val response = requireClient().send(RpcCommand(type = "get_messages")).await()
+        val response = requireClient().send(RpcCommand(type = "get_messages"), HISTORY_TIMEOUT).await()
         if (!response.success) throw IllegalStateException(response.error ?: "get_messages failed")
         val data = response.data as? JsonObject ?: return emptyList()
         return (data["messages"] as? JsonArray)?.toList() ?: emptyList()
@@ -612,7 +612,7 @@ class PiChatService(private val project: Project) : Disposable {
      * recursive JSON parsing once a session chain grows deep enough.
      */
     suspend fun sessionEntries(): RpcResponse =
-        requireClient().send(RpcCommand(type = "get_entries")).await()
+        requireClient().send(RpcCommand(type = "get_entries"), HISTORY_TIMEOUT).await()
 
     suspend fun availableModels(): RpcResponse =
         requireClient().send(RpcCommand(type = "get_available_models")).await()
@@ -897,6 +897,7 @@ class PiChatService(private val project: Project) : Disposable {
         private val diagnosticLogLock = Any()
         private val COMPACT_TIMEOUT: Duration = Duration.ofSeconds(300)
         private val BASH_REQUEST_TIMEOUT: Duration = Duration.ofMinutes(30)
+        private val HISTORY_TIMEOUT: Duration = Duration.ofSeconds(120)
         private val HEARTBEAT_TIMEOUT: Duration = Duration.ofSeconds(10)
         private const val HEARTBEAT_INTERVAL_MS = 30_000L
         private const val HEARTBEAT_FAILURES_BEFORE_RECOVERY = 2

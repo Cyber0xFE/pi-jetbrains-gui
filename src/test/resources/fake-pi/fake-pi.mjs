@@ -120,6 +120,10 @@ function handle(line) {
 			// instead of waiting for its timeout.
 			process.stdout.write(`{"id":"${id}","type":"response","command":"broken_response","success":true,"data":{"tree":[}\n`);
 			return;
+		case "oversized_response":
+			// Larger than the test client's record ceiling: skipped by the reader while the stream lives on.
+			send({ id, type: "response", command: "oversized_response", success: true, data: { blob: "x".repeat(4096) } });
+			return;
 		case "switch_session":
 			send({ id, type: "response", command: "switch_session", success: true, data: { cancelled: command.sessionPath === "cancel-me" } });
 			return;

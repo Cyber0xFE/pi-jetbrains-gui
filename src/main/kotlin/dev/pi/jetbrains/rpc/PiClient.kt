@@ -41,6 +41,13 @@ class PiResponseParseException(
     cause,
 )
 
+/** Raised when pi's answer exceeded the reader's single-record ceiling and was skipped. */
+class PiRecordTooLargeException(
+    val requestId: String,
+    val commandType: String,
+    val limit: Int,
+) : IOException("pi answered '$commandType' ($requestId) with a record over the $limit character limit")
+
 /**
  * Command / response correlation and event fan-out over one [PiProcess] (plan 5.3).
  *
@@ -82,6 +89,7 @@ class PiClient(
             onStdoutLine = ::handleLine,
             onStderrLine = { log("[stderr] $it") },
             onExit = ::handleExit,
+            onOversizedRecord = ::handleOversizedRecord,
         )
         _running.value = started
         return started
@@ -175,12 +183,28 @@ class PiClient(
      * exactly what just failed.
      */
     private fun failUnparseableResponse(line: String, cause: Throwable) {
-        val head = line.take(PARSE_FAILURE_HEAD_CHARS)
+        failPendingResponse(line.take(PARSE_FAILURE_HEAD_CHARS), "unparseable response") { id, command ->
+            PiResponseParseException(id, command.type, cause)
+        }
+    }
+
+    /** An oversized record is skipped by the reader; fail its request instead of waiting for timeout. */
+    private fun handleOversizedRecord(head: String, limit: Int) {
+        failPendingResponse(head, "oversized response") { id, command ->
+            PiRecordTooLargeException(id, command.type, limit)
+        }
+    }
+
+    private fun failPendingResponse(
+        head: String,
+        reason: String,
+        error: (String, RpcCommand) -> Throwable,
+    ) {
         if (!RESPONSE_TYPE.containsMatchIn(head)) return
         val id = REQUEST_ID.find(head)?.groupValues?.get(1) ?: return
         val request = pending.remove(id) ?: return
-        log("failing $id (${request.command.type}) after unparseable response")
-        request.deferred.completeExceptionally(PiResponseParseException(id, request.command.type, cause))
+        log("failing $id (${request.command.type}) after $reason")
+        request.deferred.completeExceptionally(error(id, request.command))
     }
 
     private fun handleExit(code: Int?) {

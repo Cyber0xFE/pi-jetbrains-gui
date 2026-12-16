@@ -6,9 +6,9 @@ import java.io.InputStream
 import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets
 
-/** Raised when a single JSONL record exceeds the configured limit. */
-class RpcLineTooLongException(limit: Int) :
-    IOException("RPC record exceeded $limit characters; stopping the reader")
+/** Raised when a single JSONL record exceeds the configured limit and is skipped. */
+class RpcLineTooLongException(val limit: Int, val head: String = "") :
+    IOException("RPC record exceeded $limit characters; skipping it")
 
 /**
  * Strict JSONL reader for pi's stdout.
@@ -26,6 +26,8 @@ class JsonlReader(
         val reader = BufferedReader(InputStreamReader(input, StandardCharsets.UTF_8))
         val chunk = CharArray(CHUNK_CHARS)
         val line = StringBuilder()
+        // Non-null while discarding an over-long record; keeps its head for request correlation.
+        var oversizedHead: String? = null
 
         while (true) {
             val read = try {
@@ -40,20 +42,30 @@ class JsonlReader(
             while (i < read) {
                 val ch = chunk[i]
                 if (ch == '\n') {
-                    emit(line)
+                    if (oversizedHead != null) {
+                        onError(RpcLineTooLongException(maxLineChars, oversizedHead))
+                        oversizedHead = null
+                    } else {
+                        emit(line)
+                    }
                     line.setLength(0)
-                } else {
-                    line.append(ch)
-                }
-                if (line.length > maxLineChars) {
-                    onError(RpcLineTooLongException(maxLineChars))
-                    return
+                } else if (oversizedHead == null) {
+                    if (line.length == maxLineChars) {
+                        oversizedHead = line.substring(0, minOf(HEAD_CHARS, line.length))
+                        line.setLength(0)
+                    } else {
+                        line.append(ch)
+                    }
                 }
                 i++
             }
         }
 
-        if (line.isNotEmpty()) emit(line)
+        if (oversizedHead != null) {
+            onError(RpcLineTooLongException(maxLineChars, oversizedHead))
+        } else if (line.isNotEmpty()) {
+            emit(line)
+        }
     }
 
     private fun emit(raw: StringBuilder) {
@@ -69,8 +81,13 @@ class JsonlReader(
     }
 
     companion object {
-        /** Plan section 5.6: 32 MB single-record ceiling. */
-        const val DEFAULT_MAX_LINE_CHARS: Int = 32 * 1024 * 1024
+        /**
+         * Single-record ceiling. Long sessions embed base64 screenshots and tool output, so
+         * `get_messages` / `get_entries` answers regularly exceed the old 32 MB limit; records over
+         * the ceiling are skipped instead of killing the reader.
+         */
+        const val DEFAULT_MAX_LINE_CHARS: Int = 128 * 1024 * 1024
+        const val HEAD_CHARS: Int = 512
         private const val CHUNK_CHARS = 8 * 1024
     }
 }
