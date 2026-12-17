@@ -54,6 +54,19 @@ class ClientMessageTest {
     }
 
     @Test
+    fun `edit_resend carries the edited prompt, images and target message timestamp`() {
+        val json = PiJson.parseToJsonElement(
+            """{"type":"edit_resend","message":"改一下","targetTimestamp":1723456789012,"images":[{"data":"AAAA","mimeType":"image/png"}]}""",
+        ).jsonObject
+        val message = PiJson.decodeFromJsonElement(ClientMessage.serializer(), json)
+
+        assertEquals("edit_resend", message.type)
+        assertEquals("改一下", message.message)
+        assertEquals(1723456789012L, message.targetTimestamp)
+        assertEquals("image/png", message.images.single().mimeType)
+    }
+
+    @Test
     fun `send_queued carries the messages and their queue kinds`() {
         val json = PiJson.parseToJsonElement(
             """{"type":"send_queued","queued":[{"text":"first","kind":"steering"},{"text":"next","kind":"followUp"}]}""",

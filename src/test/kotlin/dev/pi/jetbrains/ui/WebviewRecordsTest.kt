@@ -293,6 +293,24 @@ class WebviewRecordsTest {
         assertEquals(image, content[1])
     }
 
+    @Test
+    fun `flush keeps fresh records when a reset happened while the loop was blocked`() {
+        // 模拟：flush 已阻塞在 take()，reset 把 generation 从 2 抬到 3，新事件（编辑重发后的 user 消息）
+        // 才入队。旧 generation 的记录丢弃，新 generation 的记录必须保留。
+        val queued = listOf(
+            WebviewRecords.QueuedRecord(2, parse("""{"type":"message_end","role":"assistant"}""")),
+            WebviewRecords.QueuedRecord(3, parse("""{"type":"message_start","role":"user"}""")),
+            WebviewRecords.QueuedRecord(3, parse("""{"type":"message_end","role":"user"}""")),
+        )
+
+        val records = WebviewRecords.forGeneration(queued, generation = 3)
+
+        assertEquals(2, records.size)
+        assertEquals("message_start", (records[0] as JsonObject)["type"].toString().trim('"'))
+        assertEquals("user", (records[0] as JsonObject)["role"].toString().trim('"'))
+        assertTrue(WebviewRecords.forGeneration(queued, generation = 4).isEmpty())
+    }
+
     private fun parse(json: String): JsonElement = PiJson.parseToJsonElement(json)
 
     private fun assertTextBounded(value: JsonElement) {

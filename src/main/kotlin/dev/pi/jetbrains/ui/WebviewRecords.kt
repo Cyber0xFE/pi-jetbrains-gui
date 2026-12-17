@@ -9,6 +9,9 @@ import kotlinx.serialization.json.contentOrNull
 
 /** Display-only protection. Never mutates the RPC data used by native consumers or pi's session. */
 internal object WebviewRecords {
+    /** A live record plus the session generation it belongs to. */
+    data class QueuedRecord(val generation: Int, val record: JsonElement)
+
     const val MAX_RECORD_BYTES = 128 * 1024
 
     /** Runaway guard: even image payloads must not push a single record beyond this. */
@@ -74,6 +77,15 @@ internal object WebviewRecords {
      * which repeats the message already delivered (and rendered) by `message_start`.
      */
     fun withoutImageData(record: JsonElement): JsonElement = stripImageData(record)
+
+    /**
+     * Drops records enqueued before the latest session reset. The flush loop may already be
+     * blocked in `take()` when a reset bumps the generation, so a batch can mix records from the
+     * retired transcript with fresh ones queued after the reset; filtering per record keeps the
+     * fresh ones instead of discarding the whole batch.
+     */
+    fun forGeneration(queued: List<QueuedRecord>, generation: Int): List<JsonElement> =
+        queued.mapNotNull { item -> item.record.takeIf { item.generation == generation } }
 
     /** Includes the records envelope and commas in the byte budget; preserves order and boundaries. */
     fun batches(records: List<JsonElement>): List<List<JsonElement>> {

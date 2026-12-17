@@ -292,6 +292,8 @@ export type Outbound =
   | { type: "ready" }
   | { type: "start" }
   | { type: "prompt"; message: string; images?: PromptImage[]; streamingBehavior?: "steer" | "followUp" }
+  /** Fork before the edited user message, drop everything after it, then send the edited prompt. */
+  | { type: "edit_resend"; message: string; images?: PromptImage[]; targetTimestamp?: number }
   /** Shell escape like the pi TUI: `! cmd` runs in context, `!! cmd` excludes its output. */
   | { type: "bash"; id: string; command: string; excludeFromContext?: boolean }
   | { type: "abort_bash" }

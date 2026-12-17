@@ -1737,10 +1737,11 @@ mark.search-hit {
   padding: 0;
 }
 
+/* Both action icons float outside the bubble's top-left corner (user messages align right). */
 .message-user-copy {
   position: absolute;
-  right: -6px;
-  bottom: -4px;
+  right: calc(100% + 19px);
+  top: -4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1749,15 +1750,37 @@ mark.search-hit {
   padding: 0;
   border: 0;
   background: transparent;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .message-user-body .message-user-copy {
-  right: 4px;
-  bottom: 4px;
+  right: calc(100% + 7px);
+  top: 2px;
+}
+
+.message-user-edit {
+  position: absolute;
+  right: calc(100% + 45px);
+  top: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.message-user-body .message-user-edit {
+  right: calc(100% + 33px);
+  top: 2px;
 }
 
 .markdown-card:hover > .markdown-card-copy,
-.message-user:hover .message-user-copy,
 .card-copy:focus-visible {
   opacity: 1;
   pointer-events: auto;
@@ -2637,6 +2660,23 @@ mark.search-hit {
   padding: 5px 10px;
   border-top: 1px solid var(--border);
   font-size: 0.86em;
+}
+
+.edit-resend-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-soft);
+  font-size: 0.86em;
+}
+
+.edit-resend-hint {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-dim);
 }
 
 .message-queue-items {

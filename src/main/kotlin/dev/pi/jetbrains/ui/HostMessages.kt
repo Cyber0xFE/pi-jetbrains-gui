@@ -405,6 +405,8 @@ data class ClientMessage(
     val excludeFromContext: Boolean? = null,
     /** Queue behavior for `prompt` while pi is streaming: `steer` or `followUp`. */
     val streamingBehavior: String? = null,
+    /** `edit_resend`: timestamp of the user message being edited; null falls back to the latest one. */
+    val targetTimestamp: Long? = null,
     /** `send_queued`: pending messages re-ordered by the queue editor, posted one by one. */
     val queued: List<ClientQueuedMessage> = emptyList(),
     /** Clipboard/editor images sent with a prompt; also used by `copy_image` requests. */

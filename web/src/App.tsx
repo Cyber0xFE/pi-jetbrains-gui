@@ -90,6 +90,8 @@ function AppContent({ store, state }: { store: ChatStore; state: ChatState }): J
   const [btwCollapsed, setBtwCollapsed] = useState(false);
   /** Non-null while queued messages are being edited; they cannot be re-posted one by one otherwise. */
   const [queueEdit, setQueueEdit] = useState<QueuedEntry[] | null>(null);
+  /** Timestamp of the user message being edited in the composer; null when not editing. */
+  const [editingTarget, setEditingTarget] = useState<number | null>(null);
   /** Snapshot taken when editing started, so Cancel can restore the queues untouched. */
   const queueEditOrigin = useRef<QueuedEntry[]>([]);
   /** Which queue-editor action button is hovered or focused; JCEF drops native `title` tooltips. */
@@ -165,11 +167,15 @@ function AppContent({ store, state }: { store: ChatStore; state: ChatState }): J
         receiveLocalImage(message.path, message.src ?? null, message.error ?? null);
         return;
       }
-      if (message.type === "reset") finishPendingPrompt(false);
+      if (message.type === "reset") {
+        finishPendingPrompt(false);
+        setEditingTarget(null);
+      }
       // `prefill` seeds the composer (fork returns the original user message text).
       if (message.type === "prefill") {
         setDraft(message.text);
         setImages(message.images ?? []);
+        setEditingTarget(null);
         setFocusDraftRequest((current) => current + 1);
         return;
       }
@@ -321,6 +327,8 @@ function AppContent({ store, state }: { store: ChatStore; state: ChatState }): J
       setPendingPrompt(true);
       setScrollToLatestRequest((current) => current + 1);
       store.dispatch({ kind: "submit" });
+      const editTarget = editingTarget;
+      if (editTarget !== null) setEditingTarget(null);
       setDraft("");
       setImages([]);
       // Like the pi TUI: while streaming, Enter steers and Alt+Enter queues a follow-up.
@@ -329,21 +337,42 @@ function AppContent({ store, state }: { store: ChatStore; state: ChatState }): J
       // can synchronously start the request, which otherwise consumes this event before the
       // browser gets a repaint opportunity.
       window.requestAnimationFrame(() => {
-        post({
-          type: "prompt",
-          message: text,
-          images: images.length > 0 ? images : undefined,
-          streamingBehavior,
-        });
+        post(editTarget !== null
+          ? {
+              type: "edit_resend",
+              message: text,
+              images: images.length > 0 ? images : undefined,
+              targetTimestamp: editTarget,
+            }
+          : {
+              type: "prompt",
+              message: text,
+              images: images.length > 0 ? images : undefined,
+              streamingBehavior,
+            });
       });
     },
-    [draft, images, state.status.pendingContexts, state.status.isStreaming, store],
+    [draft, editingTarget, images, state.status.pendingContexts, state.status.isStreaming, store],
   );
 
   const abort = useCallback(() => post({ type: "abort" }), []);
 
   /** Restores all queued steering/follow-up messages to the composer for editing (TUI Alt+Up). */
   const editQueued = useCallback(() => post({ type: "clear_queue" }), []);
+
+  /** Seeds the composer with a user message so it can be edited and resent. */
+  const editMessage = useCallback((text: string, editImages: PromptImage[], timestamp: number) => {
+    setDraft(text);
+    setImages(editImages);
+    setEditingTarget(timestamp);
+    setFocusDraftRequest((current) => current + 1);
+  }, []);
+
+  const cancelEditMessage = useCallback(() => {
+    setEditingTarget(null);
+    setDraft("");
+    setImages([]);
+  }, []);
 
   /** Re-posts the edited queue messages; the host keeps them in order and queues them properly. */
   const submitQueueEdit = useCallback(() => {
@@ -386,6 +415,7 @@ function AppContent({ store, state }: { store: ChatStore; state: ChatState }): J
 
   const ready = phase === "running";
   const busy = state.busy || state.sending;
+  const canEditMessage = ready && !busy && !state.status.isStreaming && !state.status.isCompacting;
   const needsStart = phase === "stopped" || phase === "failed";
   const retry = state.status.retry ?? null;
 
@@ -479,11 +509,20 @@ function AppContent({ store, state }: { store: ChatStore; state: ChatState }): J
         scrollToFirstRequest={scrollToFirstRequest}
         previousUserMessageRequest={previousUserMessageRequest}
         nextUserMessageRequest={nextUserMessageRequest}
+        onEditMessage={canEditMessage ? editMessage : undefined}
         search={search}
         onSearchChange={setSearch}
         onSearchClose={() => setSearch((current) => ({ ...current, open: false }))}
         searchFocusRequest={searchFocusRequest}
       />
+      {editingTarget !== null && (
+        <div className="edit-resend-bar" role="status">
+          <span className="edit-resend-hint">{t("editingMessageHint")}</span>
+          <button type="button" className="message-queue-edit" onClick={cancelEditMessage}>
+            {t("cancel")}
+          </button>
+        </div>
+      )}
       {queueEdit !== null ? (
         <div className="message-queue message-queue-editing" role="dialog" aria-label={t("editQueuedMessages")}>
           {queueEdit.map((entry, index) => {

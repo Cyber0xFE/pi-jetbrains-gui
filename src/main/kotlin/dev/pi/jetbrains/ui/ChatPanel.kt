@@ -110,7 +110,7 @@ class ChatPanel(
     fun attachEditorSelection(editor: com.intellij.openapi.editor.Editor) = service.attachSelection(editor)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val pending = LinkedBlockingQueue<JsonElement>(MAX_PENDING_RECORDS)
+    private val pending = LinkedBlockingQueue<WebviewRecords.QueuedRecord>(MAX_PENDING_RECORDS)
     private val lastPendingDropLogAt = AtomicLong(0L)
     private val hydrationQueue = ArrayDeque<JsonElement>()
     private val hydrationLock = Any()
@@ -312,13 +312,14 @@ class ChatPanel(
 
     /** Queues a record for the webview, or parks it while the transcript is still hydrating. */
     private fun routeRecord(record: JsonElement) {
-        synchronized(hydrationLock) {
+        val recordGeneration = synchronized(hydrationLock) {
             if (!hydrated) {
                 hydrationQueue.addLast(record)
                 return
             }
+            generation
         }
-        if (!pending.offer(record)) {
+        if (!pending.offer(WebviewRecords.QueuedRecord(recordGeneration, record))) {
             val now = System.nanoTime()
             val previous = lastPendingDropLogAt.get()
             if (now - previous >= DROP_LOG_INTERVAL_NS &&
@@ -346,15 +347,16 @@ class ChatPanel(
         var recordCount = 0
         var lastDiagnosticAt = System.nanoTime()
         while (currentCoroutineContext().isActive) {
-            val startGeneration = synchronized(hydrationLock) { generation }
             val first = pending.take()
             delay(FLUSH_INTERVAL_MS)
-            val batch = ArrayList<JsonElement>()
-            batch.add(first)
-            pending.drainTo(batch)
-            // A session switch reset the transcript while this batch was coalescing; the events
-            // belong to the old session and must not be appended after the reset.
-            if (synchronized(hydrationLock) { generation } != startGeneration) continue
+            val queued = ArrayList<WebviewRecords.QueuedRecord>()
+            queued.add(first)
+            pending.drainTo(queued)
+            // A session reset can happen while this loop is blocked in take(), so the batch may
+            // mix records from the retired transcript with fresh ones queued after the reset.
+            val startGeneration = synchronized(hydrationLock) { generation }
+            val batch = WebviewRecords.forGeneration(queued, startGeneration)
+            if (batch.isEmpty()) continue
             val recordBatches = WebviewRecords.batches(batch)
             for (records in recordBatches) {
                 // Check every split batch: a reset can occur while a large drain is being split.
@@ -405,6 +407,12 @@ class ChatPanel(
                 val images = message.images.map { RpcImage(data = it.data, mimeType = it.mimeType) }
                 val behavior = message.streamingBehavior?.takeIf { it == "steer" || it == "followUp" }
                 scope.launch { request { service.prompt(text, images, behavior) } }
+            }
+            "edit_resend" -> {
+                val text = message.message.orEmpty()
+                if (text.isBlank() && message.images.isEmpty()) return
+                val images = message.images.map { RpcImage(data = it.data, mimeType = it.mimeType) }
+                scope.launch { editAndResend(text, images, message.targetTimestamp) }
             }
             "abort" -> scope.launch { stopWithQueueRestore() }
             "send_queued" -> {
@@ -1062,6 +1070,59 @@ class ChatPanel(
         sendThinkingLevels()
     }
 
+    /**
+     * 编辑一条用户消息并重新发送：先 fork 到该消息之前（丢弃它及其后的所有内容），
+     * 重新加载新分支的历史，再把编辑后的内容作为新的 prompt 发送。
+     */
+    private suspend fun editAndResend(text: String, images: List<RpcImage>, targetTimestamp: Long?) {
+        val activeBridge = bridge ?: return
+        val entryId = currentBranchUserEntryId(targetTimestamp)
+        if (entryId == null) {
+            activeBridge.send(HostMessages.notice("no matching user message to edit"))
+            return
+        }
+        val response = request { service.fork(entryId) } ?: return
+        if (!response.success) return
+        if (response.decodeDataAs<RpcForkResult>()?.cancelled == true) {
+            activeBridge.send(HostMessages.notice("session change was cancelled by an extension", level = "info"))
+            return
+        }
+        reloadTranscript("edit")
+        sendSessions()
+        sendTree()
+        sendModels()
+        sendThinkingLevels()
+        request { service.prompt(text, images) }
+    }
+
+    /**
+     * 当前分支上被编辑的用户消息 entry id（按 [timestamp] 定位，缺失时取最后一条用户消息）。
+     * `get_entries` 返回整棵会话树，从 leaf 沿 parentId 回溯即可得到当前分支；超大记录读不到时
+     * 退回读取会话文件。
+     */
+    private suspend fun currentBranchUserEntryId(timestamp: Long?): String? {
+        val response = try {
+            service.sessionEntries()
+        } catch (_: PiRecordTooLargeException) {
+            return userEntryIdFromFile(timestamp)
+        } catch (_: Throwable) {
+            return null
+        }
+        if (!response.success) return null
+        val data = response.data as? JsonObject ?: return null
+        return SessionTree.userEntryIdForEdit(data, timestamp)
+    }
+
+    private fun userEntryIdFromFile(timestamp: Long?): String? {
+        val path = service.status.value.sessionFile ?: return null
+        val file = runCatching { java.nio.file.Paths.get(path) }.getOrNull() ?: return null
+        if (!java.nio.file.Files.isRegularFile(file)) return null
+        return runCatching {
+            val tree = SessionTree.flattenFile(file)
+            SessionTree.userEntryIdForEdit(tree.entries, tree.leafId, timestamp)
+        }.getOrNull()
+    }
+
     // ---------------------------------------------------------------------------------------------
     // Transcript hydration
     // ---------------------------------------------------------------------------------------------
@@ -1122,7 +1183,9 @@ class ChatPanel(
             } finally {
                 synchronized(hydrationLock) {
                     if (generation == startGeneration) {
-                        while (hydrationQueue.isNotEmpty()) pending.add(hydrationQueue.removeFirst())
+                        while (hydrationQueue.isNotEmpty()) {
+                            pending.add(WebviewRecords.QueuedRecord(startGeneration, hydrationQueue.removeFirst()))
+                        }
                         hydrated = true
                     }
                 }

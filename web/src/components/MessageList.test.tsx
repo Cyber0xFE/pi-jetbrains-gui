@@ -826,3 +826,40 @@ it("renders a collapsible compaction card", () => {
   fireEvent.click(view.container.querySelector(".compaction-card summary")!);
   expect(view.getByText(/ship it/)).toBeDefined();
 });
+
+it("offers edit-and-resend on every user message", () => {
+  const onEditMessage = vi.fn();
+  const image = { data: "aGVsbG8=", mimeType: "image/png" };
+  const messages: ChatMessage[] = [
+    { id: "user-1", role: "user", blocks: [{ kind: "text", text: "first" }], timestamp: 1, streaming: false },
+    { id: "assistant-1", role: "assistant", blocks: [{ kind: "text", text: "ok" }], timestamp: 2, streaming: false },
+    {
+      id: "user-2",
+      role: "user",
+      blocks: [
+        { kind: "text", text: "--- src/a.ts:1-2 ---\nconst x = 1;\n\n改一下" },
+        { kind: "image", data: image.data, mimeType: image.mimeType },
+      ],
+      timestamp: 3,
+      streaming: false,
+    },
+  ];
+  const view = render(
+    <MessageList messages={messages} tools={{}} loadingHistory={false} emptyHint="" thinkingLabel={null}
+      connecting={false} onEditMessage={onEditMessage} />,
+  );
+
+  const buttons = view.getAllByRole("button", { name: "Edit and resend message" });
+  expect(buttons).toHaveLength(2);
+  fireEvent.click(buttons[0]!);
+  expect(onEditMessage).toHaveBeenLastCalledWith("first", [], 1);
+  fireEvent.click(buttons[1]!);
+  expect(onEditMessage).toHaveBeenLastCalledWith("改一下", [image], 3);
+
+  view.unmount();
+  const viewWithoutEdit = render(
+    <MessageList messages={messages} tools={{}} loadingHistory={false} emptyHint="" thinkingLabel={null}
+      connecting={false} />,
+  );
+  expect(viewWithoutEdit.queryByRole("button", { name: "Edit and resend message" })).toBeNull();
+});

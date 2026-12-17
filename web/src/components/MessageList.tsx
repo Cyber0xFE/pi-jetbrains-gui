@@ -1,5 +1,6 @@
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { normalizeTaggedBlocks, type Block, type ChatMessage, type CompactionBlock, type ToolState } from "../state/sessionReducer";
+import type { PromptImage } from "../types";
 import { Markdown } from "./Markdown";
 import { CopyButton } from "./CopyButton";
 import { ToolCard } from "./tools/ToolCard";
@@ -42,6 +43,8 @@ interface Props {
   scrollToFirstRequest?: number;
   previousUserMessageRequest?: number;
   nextUserMessageRequest?: number;
+  /** When set, every user message exposes an edit-and-resend button. */
+  onEditMessage?: (text: string, images: PromptImage[], timestamp: number) => void;
   /** Ctrl+F find bar state; omitted when the host does not use search. */
   search?: SearchState;
   onSearchChange?: (next: SearchState) => void;
@@ -61,6 +64,7 @@ export function MessageList({
   scrollToFirstRequest = 0,
   previousUserMessageRequest = 0,
   nextUserMessageRequest = 0,
+  onEditMessage,
   search: searchState = EMPTY_SEARCH,
   onSearchChange,
   onSearchClose,
@@ -563,6 +567,8 @@ export function MessageList({
             thinkingLabel={thinkingLabel}
             searchHighlight={searchHighlight}
             searchActiveMessage={activeMatch?.messageId === message.id}
+            editable={message.role === "user" && Boolean(onEditMessage)}
+            onEditMessage={onEditMessage}
           />
         ))}
         {connecting && (
@@ -620,6 +626,15 @@ interface MessageViewProps {
   searchHighlight: SearchHighlighter | null;
   /** True while the Ctrl+F cursor points at a match inside this message. */
   searchActiveMessage: boolean;
+  /** User message while edit-and-resend is available. */
+  editable: boolean;
+  onEditMessage?: (text: string, images: PromptImage[], timestamp: number) => void;
+}
+
+function messageImages(blocks: readonly Block[]): PromptImage[] {
+  return blocks
+    .filter((block): block is Extract<Block, { kind: "image" }> => block.kind === "image")
+    .map((block) => ({ data: block.data, mimeType: block.mimeType }));
 }
 
 type SearchMatchWithLocation = SearchMatch & {
@@ -658,7 +673,7 @@ function findSkillInvocation(blocks: Block[]): {
   return skill ? { block, skill } : null;
 }
 
-function MessageView({ message, fileReferences, previousAssistantModel, tools, thinkingLabel, searchHighlight, searchActiveMessage }: MessageViewProps): JSX.Element {
+function MessageView({ message, fileReferences, previousAssistantModel, tools, thinkingLabel, searchHighlight, searchActiveMessage, editable, onEditMessage }: MessageViewProps): JSX.Element {
   const { t } = useI18n();
   const showModel = message.role === "assistant" && message.model && message.model !== previousAssistantModel;
   const skillInvocation = message.role === "user" ? findSkillInvocation(message.blocks) : null;
@@ -722,6 +737,20 @@ function MessageView({ message, fileReferences, previousAssistantModel, tools, t
             />
           );
         })}
+        {editable && onEditMessage && (
+          <button
+            type="button"
+            className="card-copy message-user-edit"
+            title={t("editMessage")}
+            aria-label={t("editMessage")}
+            onClick={() => onEditMessage(userText, messageImages(message.blocks), message.timestamp)}
+          >
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+              <path d="M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4z" />
+              <path d="m13.5 6.5 4 4" />
+            </svg>
+          </button>
+        )}
         {userText && <CopyButton className="message-user-copy" text={userText} title={t("copyUserMessage")} iconOnly />}
       </div>}
       {message.streaming && message.blocks.length === 0 && <div className="typing">...</div>}
@@ -897,7 +926,9 @@ function areMessageViewPropsEqual(previous: MessageViewProps, next: MessageViewP
     previous.thinkingLabel !== next.thinkingLabel ||
     previous.toolStates !== next.toolStates ||
     previous.searchHighlight !== next.searchHighlight ||
-    previous.searchActiveMessage !== next.searchActiveMessage
+    previous.searchActiveMessage !== next.searchActiveMessage ||
+    previous.editable !== next.editable ||
+    previous.onEditMessage !== next.onEditMessage
   ) {
     return false;
   }

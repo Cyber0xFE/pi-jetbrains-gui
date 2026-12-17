@@ -335,6 +335,32 @@ class SessionTreeTest {
             ),
         )
 
+    @Test
+    fun `edit target entry id is located by timestamp along the active branch`() {
+        // 两条分支：当前 leaf 在 a3 上，应跳过另一分支的 u2；按时间戳能定位到较早的 u1。
+        val data = PiJson.parseToJsonElement(
+            """
+            {
+              "leafId": "a3",
+              "entries": [
+                {"type":"message","id":"u1","parentId":null,"message":{"role":"user","content":"first","timestamp":101}},
+                {"type":"message","id":"a1","parentId":"u1","message":{"role":"assistant","content":"ok","timestamp":102}},
+                {"type":"message","id":"u2","parentId":"a1","message":{"role":"user","content":"other branch","timestamp":103}},
+                {"type":"message","id":"u3","parentId":"a1","message":{"role":"user","content":"second","timestamp":104}},
+                {"type":"message","id":"a3","parentId":"u3","message":{"role":"assistant","content":"done","timestamp":105}}
+              ]
+            }
+            """.trimIndent(),
+        ) as JsonObject
+
+        assertEquals("u1", SessionTree.userEntryIdForEdit(data, 101))
+        assertEquals("u3", SessionTree.userEntryIdForEdit(data, 104))
+        // 给了时间戳却匹配不到时不乱选其他消息；无时间戳时退回最后一条用户消息。
+        assertEquals(null, SessionTree.userEntryIdForEdit(data, 999))
+        assertEquals("u3", SessionTree.userEntryIdForEdit(data, null))
+        assertEquals(null, SessionTree.userEntryIdForEdit(JsonObject(mapOf("leafId" to JsonPrimitive("missing"))), null))
+    }
+
     private fun decode(json: String): List<RpcSessionTreeNode> =
         PiJson.decodeFromJsonElement(
             kotlinx.serialization.builtins.ListSerializer(RpcSessionTreeNode.serializer()),

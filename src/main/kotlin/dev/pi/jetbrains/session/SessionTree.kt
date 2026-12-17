@@ -258,6 +258,45 @@ object SessionTree {
         return rows
     }
 
+    /**
+     * `get_entries` 响应中当前分支上被编辑的用户消息 entry id。
+     *
+     * [timestamp] 是消息的时间戳（pi 持久化的 `message.timestamp`）：从 `leafId` 沿 `parentId`
+     * 回溯，返回最近的一条时间戳匹配的 user 消息；消息没有时间戳时退回分支上最后一条 user 消息。
+     * 给了时间戳却匹配不到时返回 null，避免改错消息。
+     */
+    fun userEntryIdForEdit(data: JsonObject, timestamp: Long?): String? {
+        val leafId = data.string("leafId") ?: return null
+        val entries = (data["entries"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: return null
+        return userEntryIdForEdit(entries, leafId, timestamp)
+    }
+
+    /** 同上，直接处理已解析的 entry 列表（例如读会话文件的回退路径），避免构造整棵 JSON 树。 */
+    fun userEntryIdForEdit(entries: List<JsonObject>, leafId: String?, timestamp: Long?): String? {
+        if (leafId == null) return null
+        val byId = HashMap<String, JsonObject>(entries.size)
+        for (entry in entries) {
+            val id = entry.string("id") ?: continue
+            byId[id] = entry
+        }
+        val visited = HashSet<String>()
+        var current = byId[leafId]
+        var lastUserId: String? = null
+        while (current != null) {
+            val id = current.string("id") ?: break
+            if (!visited.add(id)) break
+            val message = current["message"] as? JsonObject
+            if (current.string("type") == "message" && message?.string("role") == "user") {
+                if (lastUserId == null) lastUserId = id
+                if (timestamp == null) return id
+                val entryTimestamp = (message["timestamp"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull()
+                if (entryTimestamp == timestamp) return id
+            }
+            current = current.string("parentId")?.let { byId[it] }
+        }
+        return if (timestamp == null) lastUserId else null
+    }
+
     private fun collectToolCalls(entry: JsonObject, out: MutableMap<String, ToolCallInfo>) {
         val message = entry["message"] as? JsonObject
         if (message?.string("role") != "assistant") return
