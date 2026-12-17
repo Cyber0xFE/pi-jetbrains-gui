@@ -284,7 +284,8 @@ export type Inbound =
     }
   | { type: "widget"; key: string; lines: string[]; placement: "aboveEditor" | "belowEditor" }
   | { type: "extension_status"; key: string; text: string | null }
-  | { type: "dequeue"; steering: string[]; followUp: string[] };
+  | { type: "dequeue"; steering: string[]; followUp: string[] }
+  | { type: "image"; path: string; src?: string | null; error?: string | null };
 
 /** webview -> Kotlin. */
 export type Outbound =
@@ -300,6 +301,7 @@ export type Outbound =
   | { type: "request_state" }
   | { type: "open_path"; path: string; line?: number; endLine?: number }
   | { type: "open_url"; url: string }
+  | { type: "load_image"; path: string }
   | { type: "log"; message: string }
   // M3: sessions
   | { type: "list_sessions" }

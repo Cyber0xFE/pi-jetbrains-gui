@@ -320,6 +320,9 @@ function applyInbound(state: ChatState, message: Inbound): ChatState {
     case "dequeue":
       // The composer lives in App state, not the transcript reducer.
       return state;
+    case "image":
+      // Local Markdown images live in the shared localImages cache, not in transcript state.
+      return state;
     case "focus_composer":
       return state;
     case "scroll_to_latest":

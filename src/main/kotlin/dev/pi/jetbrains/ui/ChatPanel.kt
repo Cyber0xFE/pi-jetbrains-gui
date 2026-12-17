@@ -429,6 +429,17 @@ class ChatPanel(
                 }
             }
             "open_url" -> message.url?.let { EditorNavigator.openUrl(it) }
+            "load_image" -> message.path?.let { path ->
+                scope.launch {
+                    val basePath = project.basePath?.let { runCatching { java.nio.file.Paths.get(it) }.getOrNull() }
+                    val result = runCatching { LocalImageLoader.load(basePath, path) }
+                    val payload = result.fold(
+                        onSuccess = { HostMessages.image(path, src = it) },
+                        onFailure = { HostMessages.image(path, error = it.message ?: "failed to load image") },
+                    )
+                    bridge?.send(payload)
+                }
+            }
             "copy_image" -> message.images.firstOrNull()?.let { copyImageToClipboard(it) }
             "log" -> message.message?.let { text ->
                 val prefix = diagnosticPrefix()

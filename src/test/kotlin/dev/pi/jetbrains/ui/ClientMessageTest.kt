@@ -129,6 +129,28 @@ class ClientMessageTest {
     }
 
     @Test
+    fun `load_image message carries the local image path`() {
+        val json = PiJson.parseToJsonElement(
+            """{"type":"load_image","path":"前进四·Blender版/单管.png"}""",
+        ).jsonObject
+        val message = PiJson.decodeFromJsonElement(ClientMessage.serializer(), json)
+
+        assertEquals("load_image", message.type)
+        assertEquals("前进四·Blender版/单管.png", message.path)
+    }
+
+    @Test
+    fun `image host message serializes the data uri or error`() {
+        val loaded = HostMessages.image("a.png", src = "data:image/png;base64,AAAA").jsonObject
+        assertEquals("image", loaded["type"]?.toString()?.trim('"'))
+        assertEquals("a.png", loaded["path"]?.toString()?.trim('"'))
+        assertEquals("data:image/png;base64,AAAA", loaded["src"]?.toString()?.trim('"'))
+
+        val failed = HostMessages.image("b.png", error = "image not found").jsonObject
+        assertEquals("image not found", failed["error"]?.toString()?.trim('"'))
+    }
+
+    @Test
     fun `btw host message serializes with the documented shape`() {
         val element: JsonElement = HostMessages.btw("answer", "你好", answer = "你好！")
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExtern
 import type { PromptImage } from "./types";
 import type { ModelInfo } from "./types";
 import { onMessage, post } from "./bridge";
+import { receiveLocalImage } from "./localImages";
 import { recordPerf } from "./perfLog";
 import { Composer } from "./components/Composer";
 import { MessageList } from "./components/MessageList";
@@ -159,6 +160,10 @@ function AppContent({ store, state }: { store: ChatStore; state: ChatState }): J
           (record) => record.type === "response" && record.command === "prompt" && record.success === false,
         );
         if (responseStarted || requestFailed) finishPendingPrompt(!requestFailed);
+      }
+      if (message.type === "image") {
+        receiveLocalImage(message.path, message.src ?? null, message.error ?? null);
+        return;
       }
       if (message.type === "reset") finishPendingPrompt(false);
       // `prefill` seeds the composer (fork returns the original user message text).

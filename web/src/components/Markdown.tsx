@@ -19,6 +19,13 @@ import xml from "highlight.js/lib/languages/xml";
 import yaml from "highlight.js/lib/languages/yaml";
 import { post } from "../bridge";
 import { useI18n } from "../i18n";
+import {
+  isLocalImageSource,
+  localImageDataUrl,
+  localImagePath,
+  requestLocalImage,
+  subscribeLocalImages,
+} from "../localImages";
 import { recordPerf } from "../perfLog";
 import { copyText } from "./CopyButton";
 import type { SearchMatch } from "../search";
@@ -221,6 +228,26 @@ function createRenderer(withHighlight: boolean, fileReferences: readonly string[
     }
     return self.renderToken(tokens, index, options);
   };
+  // Local image paths have no base URL in the webview: tag them so the host can load the file and
+  // replace the source once the data URI arrives. Drop the src until then so Chromium does not
+  // request the page URL as an image.
+  const defaultImage = renderer.renderer.rules.image;
+  renderer.renderer.rules.image = (tokens, index, options, env, self) => {
+    const token = tokens[index];
+    if (token) {
+      const rawSrc = token.attrGet("src") ?? "";
+      if (isLocalImageSource(rawSrc)) {
+        const path = localImagePath(rawSrc);
+        token.attrSet("data-local-image", path);
+        const dataUrl = localImageDataUrl(path);
+        if (dataUrl) token.attrSet("src", dataUrl);
+        else token.attrs = token.attrs?.filter(([name]) => name !== "src") ?? null;
+      }
+    }
+    return defaultImage
+      ? defaultImage(tokens, index, options, env, self)
+      : self.renderToken(tokens, index, options);
+  };
   return renderer;
 }
 
@@ -344,7 +371,34 @@ export function Markdown({
     if (/^[a-z][a-z\d+.-]*:/i.test(href)) event.preventDefault();
   };
 
-  return <div className="markdown" onClick={handleClick} dangerouslySetInnerHTML={{ __html: html }} />;
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const root = containerRef.current;
+    if (!root) return;
+    const apply = (): void => {
+      root.querySelectorAll<HTMLImageElement>("img[data-local-image]").forEach((image) => {
+        const path = image.dataset.localImage ?? "";
+        const dataUrl = localImageDataUrl(path);
+        if (dataUrl) {
+          if (image.getAttribute("src") !== dataUrl) image.setAttribute("src", dataUrl);
+          return;
+        }
+        requestLocalImage(path);
+      });
+    };
+    apply();
+    return subscribeLocalImages(apply);
+  }, [html]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="markdown"
+      onClick={handleClick}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
 }
 
 const BACKSLASH_ESCAPE_PATTERN = /\\([!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~])/g;

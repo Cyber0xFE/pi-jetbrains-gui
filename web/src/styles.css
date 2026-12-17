@@ -1371,6 +1371,12 @@ mark.search-hit {
   white-space: pre;
 }
 
+.markdown img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
 .markdown table {
   border-collapse: collapse;
 }

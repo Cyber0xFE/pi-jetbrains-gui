@@ -356,6 +356,15 @@ data class HostBashResultMessage(
     val error: String? = null,
 )
 
+/** Result of a `load_image` request: the data URI for a local Markdown image, or an error. */
+@Serializable
+data class HostImageMessage(
+    val type: String = "image",
+    val path: String,
+    val src: String? = null,
+    val error: String? = null,
+)
+
 /** One message from the webview to Kotlin; see `web/src/types.ts` (`Outbound`). */
 @Serializable
 data class ClientMessage(
@@ -550,6 +559,12 @@ object HostMessages {
         PiJson.encodeToJsonElement(
             HostScrollToUserMessageMessage.serializer(),
             HostScrollToUserMessageMessage(direction = direction),
+        )
+
+    fun image(path: String, src: String? = null, error: String? = null): JsonElement =
+        PiJson.encodeToJsonElement(
+            HostImageMessage.serializer(),
+            HostImageMessage(path = path, src = src, error = error),
         )
 
     fun bashResult(

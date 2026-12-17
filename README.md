@@ -55,6 +55,7 @@ Several plugins put pi into a JetBrains IDE. This one is a full conversation sur
 - Manually compact context, configure auto-compaction, and abort automatic retries; each manual or automatic compaction is shown in the transcript as a collapsible `[compaction]` card with the token count and the summary, like the pi TUI
 - Support pi extension dialogs, notifications, status text, and status bar widgets
 - Jump files, URLs, terminal output, and diff locations directly into the IDE
+- Render local images referenced by Markdown replies, resolved against the project root
 - Paste images into the input box and send them with your message
 - Switch the chat panel between English (default) and Simplified Chinese in settings
 

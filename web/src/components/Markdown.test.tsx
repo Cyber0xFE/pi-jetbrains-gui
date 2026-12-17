@@ -1,10 +1,12 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { closeOpenFence, escapeBackslashEscapes, fileReferenceFromLink, Markdown } from "./Markdown";
+import { receiveLocalImage, resetLocalImages } from "../localImages";
 
 afterEach(() => {
   cleanup();
   window.__piNativePost = undefined;
+  resetLocalImages();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -261,6 +263,35 @@ describe("Markdown", () => {
     fireEvent.click(view.getByRole("link", { name: "draw.io" }));
 
     expect(sent).toEqual([{ type: "open_url", url: "https://draw.io" }]);
+  });
+});
+
+describe("Markdown local images", () => {
+  it("asks the host to load a relative image and fills in the data uri", () => {
+    const sent: unknown[] = [];
+    window.__piNativePost = (message) => sent.push(message);
+    const view = render(
+      <Markdown text={"![直筒喷管](前进四·Blender版/单管.png)"} streaming={false} />,
+    );
+
+    const image = view.container.querySelector<HTMLImageElement>("img")!;
+    expect(image.dataset.localImage).toBe("前进四·Blender版/单管.png");
+    expect(image.getAttribute("src")).toBeNull();
+    expect(sent).toEqual([{ type: "load_image", path: "前进四·Blender版/单管.png" }]);
+
+    act(() => receiveLocalImage("前进四·Blender版/单管.png", "data:image/png;base64,AAAA", null));
+    expect(image.getAttribute("src")).toBe("data:image/png;base64,AAAA");
+  });
+
+  it("leaves remote image URLs to Chromium", () => {
+    const sent: unknown[] = [];
+    window.__piNativePost = (message) => sent.push(message);
+    const view = render(<Markdown text={"![remote](https://example.com/a.png)"} streaming={false} />);
+
+    const image = view.container.querySelector<HTMLImageElement>("img")!;
+    expect(image.getAttribute("src")).toBe("https://example.com/a.png");
+    expect(image.dataset.localImage).toBeUndefined();
+    expect(sent).toEqual([]);
   });
 });
 
