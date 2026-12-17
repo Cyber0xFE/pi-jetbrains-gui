@@ -27,6 +27,7 @@ import dev.pi.jetbrains.PiSettings
 import dev.pi.jetbrains.editor.EditorNavigator
 import dev.pi.jetbrains.rpc.PiEvent
 import dev.pi.jetbrains.rpc.PiJson
+import dev.pi.jetbrains.rpc.PiRecordTooLargeException
 import dev.pi.jetbrains.rpc.RpcClearQueueResult
 import dev.pi.jetbrains.rpc.RpcCommandsData
 import dev.pi.jetbrains.rpc.RpcBashResult
@@ -73,6 +74,8 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.AtomicLong
+import javax.sound.sampled.AudioSystem
+import javax.sound.sampled.LineEvent
 import javax.swing.JLabel
 import javax.swing.JPanel
 import javax.swing.SwingConstants
@@ -928,16 +931,51 @@ class ChatPanel(
     /**
      * Loads the session tree from `get_entries` rather than `get_tree`: the nested tree payload is
      * one deep JSON object per branch level and blows the stdout reader's stack on long sessions.
+     *
+     * `get_entries` still ships the whole session as a single RPC record; screenshot-heavy sessions
+     * exceed the reader's record ceiling and the request fails with [PiRecordTooLargeException].
+     * In that case the tree is read from the active session file on disk, one line per entry, so
+     * the picker keeps working instead of surfacing a transport error.
      */
     private suspend fun sendTree() {
         val activeBridge = bridge ?: return
-        val response = request { service.sessionEntries() } ?: return
+        val response = try {
+            service.sessionEntries()
+        } catch (_: PiRecordTooLargeException) {
+            // The whole session did not fit in one RPC record; the file on disk holds the same
+            // entries one per line, so the picker keeps working instead of erroring out.
+            if (!sendTreeFromFile(activeBridge)) {
+                activeBridge.send(HostMessages.notice("session tree is too large to load"))
+            }
+            return
+        } catch (t: Throwable) {
+            activeBridge.send(HostMessages.notice(t.message ?: t.javaClass.simpleName))
+            return
+        }
         if (!response.success) return
         val data = response.data as? JsonObject ?: return
         val leafId = (data["leafId"] as? JsonPrimitive)?.contentOrNull
         val entries = (data["entries"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: return
         val rows = SessionTree.flattenEntries(entries, leafId)
         activeBridge.send(HostMessages.tree(rows, leafId, service.status.value.sessionId))
+    }
+
+    /** Builds the tree from the session JSONL file; returns false when there is no readable file. */
+    private fun sendTreeFromFile(activeBridge: WebViewBridge): Boolean {
+        val status = service.status.value
+        val path = status.sessionFile ?: return false
+        val file = runCatching { java.nio.file.Paths.get(path) }.getOrNull() ?: return false
+        if (!java.nio.file.Files.isRegularFile(file)) return false
+        return try {
+            val tree = SessionTree.flattenFile(file)
+            activeBridge.send(HostMessages.tree(tree.rows(), tree.leafId, status.sessionId))
+            true
+        } catch (t: Throwable) {
+            // Uncaught exceptions inside scope.launch would tear down the panel's job, so log
+            // and let the caller show a notice.
+            service.logDiagnostic("${diagnosticPrefix()} session tree from file failed: ${t.message}")
+            false
+        }
     }
 
     private suspend fun sendModels() {
@@ -1109,7 +1147,30 @@ class ChatPanel(
         val aborted = (event.payload["aborted"] as? JsonPrimitive)?.contentOrNull?.toBoolean() == true
         if (aborted || !PiSettings.get().getState().taskCompletionSoundEnabled) return
         soundExecutor.execute {
-            runCatching { Toolkit.getDefaultToolkit().beep() }
+            runCatching { playCompletionSound() }
+        }
+    }
+
+    /**
+     * 播放插件自带的完成提示音，避免使用系统 beep 与其它应用的提示音混淆。
+     * 资源缺失或音频设备不可用时静默忽略（调用方已用 runCatching 包裹）。
+     */
+    private fun playCompletionSound() {
+        val bytes = ChatPanel::class.java.getResourceAsStream("/pi/sounds/task-complete.wav")
+            ?.use { it.readBytes() }
+            ?: return
+        AudioSystem.getAudioInputStream(ByteArrayInputStream(bytes)).use { stream ->
+            val clip = AudioSystem.getClip()
+            try {
+                clip.open(stream)
+                clip.addLineListener { event ->
+                    if (event.type == LineEvent.Type.STOP) runCatching { clip.close() }
+                }
+                clip.start()
+            } catch (t: Throwable) {
+                runCatching { clip.close() }
+                throw t
+            }
         }
     }
 
