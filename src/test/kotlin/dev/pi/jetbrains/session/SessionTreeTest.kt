@@ -10,6 +10,9 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
 
 class SessionTreeTest {
     @Test
@@ -240,6 +243,60 @@ class SessionTreeTest {
         assertEquals(listOf("e0", "e1", "e2", "l1"), rows.map { it.id })
         assertEquals("keep", rows.first { it.id == "e1" }.label)
     }
+
+    @Test
+    fun `reads the tree from the session file and drops oversized image payloads`() {
+        val file = tempDir.resolve("session.jsonl")
+        val hugeImage = "A".repeat(2_000_000)
+        Files.writeString(
+            file,
+            listOf(
+                // Header line is skipped, like pi's getEntries().
+                "{\"type\":\"session\",\"version\":3,\"id\":\"s1\",\"timestamp\":\"2025-10-30T00:00:00.000Z\",\"cwd\":\"D:\\\\workspace\\\\demo\"}",
+                "{\"type\":\"message\",\"id\":\"u1\",\"parentId\":null,\"timestamp\":\"2025-10-30T00:00:01.000Z\",\"message\":{\"role\":\"user\",\"content\":\"first\"}}",
+                // Screenshot entry: one line, far over the per-line ceiling passed below.
+                "{\"type\":\"message\",\"id\":\"u2\",\"parentId\":\"u1\",\"timestamp\":\"2025-10-30T00:00:02.000Z\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"look\"},{\"type\":\"image\",\"data\":\"$hugeImage\",\"mimeType\":\"image/png\"}]}}",
+                "{\"type\":\"message\",\"id\":\"a1\",\"parentId\":\"u2\",\"timestamp\":\"2025-10-30T00:00:03.000Z\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}}",
+            ).joinToString("\n", postfix = "\n"),
+        )
+
+        // A 64-char ceiling forces the screenshot line through the image-stripping path.
+        val tree = SessionTree.flattenFile(file, maxLineChars = 64)
+        val rows = tree.rows()
+
+        assertEquals("a1", tree.leafId)
+        assertEquals(listOf("u1", "u2", "a1"), rows.map { it.id })
+        assertEquals(listOf(null, "u1", "u2"), rows.map { it.parentId })
+        assertEquals("user: look", rows[1].text)
+        assertTrue(rows.all { it.active })
+        // Image data was stripped, so the row keeps its structure without the huge payload.
+        assertEquals("", rows[1].images.single().data)
+        assertEquals("image/png", rows[1].images.single().mimeType)
+    }
+
+    @Test
+    fun `skips broken rename roots and resolves labels from the session file`() {
+        val file = tempDir.resolve("renamed.jsonl")
+        Files.writeString(
+            file,
+            listOf(
+                "{\"type\":\"session\",\"version\":3,\"id\":\"s1\",\"timestamp\":\"2025-10-30T00:00:00.000Z\",\"cwd\":\"D:\\\\workspace\\\\demo\"}",
+                "{\"type\":\"message\",\"id\":\"e1\",\"parentId\":null,\"timestamp\":\"2025-10-30T00:00:01.000Z\",\"message\":{\"role\":\"user\",\"content\":\"hi\"}}",
+                "{\"type\":\"label\",\"id\":\"l1\",\"parentId\":\"e1\",\"timestamp\":\"2025-10-30T00:00:02.000Z\",\"targetId\":\"e1\",\"label\":\"keep\"}",
+                // Rename record appended with a null parent by an older plugin build.
+                "{\"type\":\"session_info\",\"id\":\"broken\",\"parentId\":null,\"timestamp\":\"2025-10-30T00:00:03.000Z\",\"name\":\"renamed\"}",
+            ).joinToString("\n", postfix = "\n"),
+        )
+
+        val tree = SessionTree.flattenFile(file)
+        val rows = tree.rows()
+
+        assertEquals("l1", tree.leafId)
+        assertEquals("keep", rows.first { it.id == "e1" }.label)
+    }
+
+    @TempDir
+    lateinit var tempDir: Path
 
     private fun flatMessage(id: String, parentId: String?, role: String, text: String, timestamp: String): JsonObject =
         JsonObject(

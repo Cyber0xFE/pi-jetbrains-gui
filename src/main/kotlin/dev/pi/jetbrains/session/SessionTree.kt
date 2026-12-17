@@ -3,10 +3,13 @@ package dev.pi.jetbrains.session
 import dev.pi.jetbrains.rpc.PiJson
 import dev.pi.jetbrains.rpc.RpcSessionTreeNode
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import java.nio.file.Files
+import java.nio.file.Path
 
 /** One row of the flattened session tree the webview renders (plan M3.3). */
 data class FlatTreeEntry(
@@ -140,6 +143,55 @@ object SessionTree {
         }
         return flattenEntries(index, leafId)
     }
+
+    /**
+     * Reads the session tree straight from pi's JSONL session file and flattens it.
+     *
+     * `get_entries` re-serializes the whole session into a single RPC record, base64 screenshots
+     * included. A long screenshot-heavy session exceeds the stdout reader's record ceiling, the
+     * answer is skipped and the tree picker stays empty. The file already stores the same entries
+     * one per line, so streaming it avoids any single huge record. Oversized lines keep only their
+     * structural fields (id, parentId, type, role, timestamp, ...); image payloads on those lines
+     * are dropped before parsing to keep the JSON parser away from multi-megabyte strings.
+     */
+    fun flattenFile(file: Path, maxLineChars: Int = DEFAULT_MAX_LINE_CHARS): FileTree {
+        val entries = ArrayList<JsonObject>()
+        var leafId: String? = null
+        var firstEntry = true
+        Files.newBufferedReader(file, Charsets.UTF_8).use { reader ->
+            while (true) {
+                val line = reader.readLine() ?: break
+                if (line.isBlank()) continue
+                val entry = parseEntry(line, maxLineChars) ?: continue
+                val type = entry.string("type") ?: continue
+                if (type == "session") continue
+                entries.add(entry)
+                val id = entry.string("id")?.takeIf { it.isNotBlank() }
+                // Same rule as SessionIndex.leafEntryId: skip rename records written with a null
+                // parent by old plugin versions so the chain stays intact.
+                if (id != null && !(type == "session_info" && !firstEntry && entry["parentId"] is JsonNull)) {
+                    leafId = id
+                }
+                firstEntry = false
+            }
+        }
+        return FileTree(entries, leafId)
+    }
+
+    data class FileTree(val entries: List<JsonObject>, val leafId: String?) {
+        fun rows(): List<FlatTreeEntry> = flattenEntries(entries, leafId)
+    }
+
+    private fun parseEntry(line: String, maxLineChars: Int): JsonObject? {
+        val candidate = if (line.length > maxLineChars) stripImageData(line) else line
+        return runCatching { PiJson.parseToJsonElement(candidate) as? JsonObject }.getOrNull()
+    }
+
+    /** Empties base64 image payloads inside a single session-file line. */
+    private fun stripImageData(line: String): String =
+        IMAGE_DATA.replace(line) { match ->
+            if (match.groupValues[1].length > MAX_INLINE_IMAGE_CHARS) "\"data\":\"\"" else match.value
+        }
 
     /** ISO-8601 strings from one writer sort lexicographically exactly like pi's `new Date(...)`. */
     private fun timestampOf(entry: JsonObject?): String? = entry?.string("timestamp")
@@ -359,4 +411,11 @@ object SessionTree {
 
     private fun JsonObject.string(key: String): String? =
         (this[key] as? JsonPrimitive)?.let { if (it.isString) it.contentOrNull else null }
+
+    /** Single session-file line ceiling; oversized lines have their image payloads emptied first. */
+    const val DEFAULT_MAX_LINE_CHARS: Int = 8 * 1024 * 1024
+    private const val MAX_INLINE_IMAGE_CHARS: Int = 64 * 1024
+
+    /** `"data":"<base64>"` inside an image block; base64 never contains quotes or backslashes. */
+    private val IMAGE_DATA = Regex("\"data\"\\s*:\\s*\"([^\"\\\\]*)\"")
 }
