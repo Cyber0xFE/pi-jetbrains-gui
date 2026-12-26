@@ -103,28 +103,32 @@ intellijPlatform {
 
         // 写法与结构见 docs/marketing/marketplace-listing.md 第 5 节。
         changeNotes = """
-            <h2>What's New in 0.8.0</h2>
+            <h2>What's New in 0.9.0</h2>
             <h3>Features</h3>
             <ul>
-              <li><b>Choose how selected code becomes context:</b> a new setting controls whether the current editor selection is attached automatically. It is enabled by default; turn it off to attach code manually from the editor context menu or with the Open Pi panel shortcut.</li>
-              <li><b>Queue several code selections in one message:</b> each manual send adds another context chip above the input box instead of replacing the previous one. Duplicate selections are skipped, every chip can be removed individually, and the sent message displays one clickable context card per selection.</li>
-              <li><b>Clearer settings:</b> the editor-context and task-completion-sound options now have left-side labels and short gray descriptions, making them easier to scan in both Chinese and English.</li>
+              <li><b>Edit and resend any user message:</b> click the pencil icon on a user message to load it into the input box, edit it, and send. The session forks right before that message so you can explore a different direction without the old reply in the way.</li>
+              <li><b>Simpler forking from user messages:</b> <code>/fork</code> (or the Fork tab) now opens a clean picker of user messages grouped by branch. Click a message to create a new session with that prompt ready in the editor, matching pi's own <code>/fork</code> behavior.</li>
+              <li><b>A gentler task-completion chime:</b> finished tasks now play a built-in rising three-note sound instead of the harsh system beep.</li>
             </ul>
             <h3>Fixes</h3>
             <ul>
-              <li><b>Manual contexts no longer linger after sending:</b> when automatic attachment is disabled, queued selections are cleared after they are sent with the next message, so stale code is not attached again by accident.</li>
+              <li><b>Local images in replies now display:</b> local Markdown image paths in assistant messages are read by the IDE host and shown inline in the chat.</li>
+              <li><b>Session picker works for huge sessions:</b> when a session is too large to return in a single RPC response (for example, one full of screenshots), branches are read directly from the session file on disk instead of failing with a record-size error.</li>
+              <li><b>Oversized responses no longer freeze pi:</b> the single-record limit is raised to 128 MB, oversized responses fail only their own request instead of stopping the stdout reader, and message/tree requests now allow 120 seconds.</li>
             </ul>
             <hr/>
-            <h2>本次更新（0.8.0）</h2>
+            <h2>本次更新（0.9.0）</h2>
             <h3>新功能</h3>
             <ul>
-              <li><b>自由选择选中代码的关联方式：</b>新增设置项，可控制是否自动关联编辑器中选中的代码。默认开启；关闭后，可通过编辑器右键菜单或「打开 Pi 面板」快捷键手动关联。</li>
-              <li><b>一条消息可附带多段代码上下文：</b>每次手动发送都会在输入框上方追加一个上下文标签，不再替换之前的内容。重复选区会自动跳过，每个标签都可单独删除，发送后的消息会为每段选区显示一张可点击的上下文卡片。</li>
-              <li><b>设置页更清晰：</b>「编辑器」和「通知」两个复选框补充了左侧标签与灰色说明文字，中英文界面下都更容易看懂。</li>
+              <li><b>编辑任意用户消息并重新发送：</b>点击用户消息上的铅笔图标，内容会填入输入框；修改后发送，会话会从该消息之前分叉，方便换个方向继续尝试而不受原回复干扰。</li>
+              <li><b>更直观的按用户消息分叉：</b>输入 <code>/fork</code>（或打开 Fork 标签页）会按分支列出用户消息。点击某条消息即可创建新会话，并把该条提示词放回输入框，与 pi 自带的 <code>/fork</code> 行为一致。</li>
+              <li><b>更柔和的任务完成提示音：</b>任务完成时改为播放插件内置的上行三音提示音，不再使用刺耳的系统蜂鸣声。</li>
             </ul>
             <h3>修复</h3>
             <ul>
-              <li><b>手动上下文发送后不再残留：</b>关闭自动关联后，排队中的代码会随下一条消息发送并自动清空，避免旧代码被误带入后续消息。</li>
+              <li><b>回复中的本地图片正常显示：</b>助手回复里的本地 Markdown 图片改由 IDE 宿主读取，并直接内联展示在对话中。</li>
+              <li><b>超大会话也能打开分叉选择器：</b>当会话过大、无法通过单次 RPC 返回（例如包含大量截图）时，改为直接从磁盘上的会话文件读取分支，不再报记录超限错误。</li>
+              <li><b>超大响应不再卡死 pi：</b>单条记录上限提升至 128 MB；超限响应只会让对应请求失败，不再中断 stdout 读取线程，消息与分支请求的超时时间也放宽到 120 秒。</li>
             </ul>
         """.trimIndent()
     }
