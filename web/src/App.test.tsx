@@ -855,7 +855,7 @@ describe("App", () => {
     expect(window.__piSent?.filter((message) => message.type === "compact")).toEqual([{ type: "compact" }]);
   });
 
-  it("edits any user message and resends it in place", async () => {
+  it("forks directly when clicking a user message fork button", async () => {
     render(<App />);
     await waitFor(() => expect(window.__piDeliver).toBeDefined());
 
@@ -865,48 +865,21 @@ describe("App", () => {
         type: "history",
         final: true,
         messages: [
-          { role: "user", content: "旧问题", timestamp: 1 },
+          { role: "user", content: "第一个问题", timestamp: 1 },
           { role: "assistant", content: [{ type: "text", text: "旧回答" }], timestamp: 2 },
           { role: "user", content: "第二个问题", timestamp: 3 },
         ],
       },
     );
-    const editButtons = await screen.findAllByRole("button", { name: "Edit and resend message" });
-    expect(editButtons).toHaveLength(2);
-    fireEvent.click(editButtons[0]!);
+    const forkButtons = await screen.findAllByRole("button", { name: "Fork from this message" });
+    expect(forkButtons).toHaveLength(2);
+    fireEvent.click(forkButtons[1]!);
 
-    const input = (await screen.findByPlaceholderText(/Send a message to pi/)) as HTMLTextAreaElement;
-    expect(input.value).toBe("旧问题");
-    expect(screen.getByText(/Editing a message/)).toBeDefined();
-
-    fireEvent.change(input, { target: { value: "新问题" } });
-    fireEvent.keyDown(input, { key: "Enter" });
-
-    await waitFor(() => expect(window.__piSent?.filter((message) => message.type === "edit_resend")).toEqual([
-      { type: "edit_resend", message: "新问题", images: undefined, targetTimestamp: 1 },
+    await waitFor(() => expect(window.__piSent?.filter((message) => message.type === "fork")).toEqual([
+      { type: "fork", targetTimestamp: 3, images: undefined },
     ]));
     expect(window.__piSent?.filter((message) => message.type === "prompt")).toEqual([]);
-    expect(input.value).toBe("");
-    expect(screen.queryByText(/Editing a message/)).toBeNull();
-  });
-
-  it("cancels editing a user message", async () => {
-    render(<App />);
-    await waitFor(() => expect(window.__piDeliver).toBeDefined());
-
-    deliver(
-      { type: "status", status: { phase: "running", message: "ready", model: "m" } },
-      { type: "history", final: true, messages: [{ role: "user", content: "旧问题", timestamp: 1 }] },
-    );
-    fireEvent.click(await screen.findByRole("button", { name: "Edit and resend message" }));
-
-    const input = (await screen.findByPlaceholderText(/Send a message to pi/)) as HTMLTextAreaElement;
-    expect(input.value).toBe("旧问题");
-
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(input.value).toBe("");
-    expect(screen.queryByText(/Editing a message/)).toBeNull();
-    expect(window.__piSent?.filter((message) => message.type === "edit_resend")).toEqual([]);
+    expect(screen.queryByRole("dialog", { name: "Fork session" })).toBeNull();
   });
 });
 

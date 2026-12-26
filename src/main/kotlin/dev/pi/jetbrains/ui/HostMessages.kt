@@ -405,7 +405,7 @@ data class ClientMessage(
     val excludeFromContext: Boolean? = null,
     /** Queue behavior for `prompt` while pi is streaming: `steer` or `followUp`. */
     val streamingBehavior: String? = null,
-    /** `edit_resend`: timestamp of the user message being edited; null falls back to the latest one. */
+    /** `fork` by timestamp: locates the user message on the current branch when `entryId` is omitted. */
     val targetTimestamp: Long? = null,
     /** `send_queued`: pending messages re-ordered by the queue editor, posted one by one. */
     val queued: List<ClientQueuedMessage> = emptyList(),

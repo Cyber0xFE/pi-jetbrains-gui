@@ -258,20 +258,20 @@ object SessionTree {
     }
 
     /**
-     * `get_entries` 响应中当前分支上被编辑的用户消息 entry id。
+     * `get_entries` 响应中当前分支上的目标用户消息 entry id。
      *
      * [timestamp] 是消息的时间戳（pi 持久化的 `message.timestamp`）：从 `leafId` 沿 `parentId`
      * 回溯，返回最近的一条时间戳匹配的 user 消息；消息没有时间戳时退回分支上最后一条 user 消息。
      * 给了时间戳却匹配不到时返回 null，避免改错消息。
      */
-    fun userEntryIdForEdit(data: JsonObject, timestamp: Long?): String? {
+    fun userEntryIdOnBranch(data: JsonObject, timestamp: Long?): String? {
         val leafId = data.string("leafId") ?: return null
         val entries = (data["entries"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: return null
-        return userEntryIdForEdit(entries, leafId, timestamp)
+        return userEntryIdOnBranch(entries, leafId, timestamp)
     }
 
     /** 同上，直接处理已解析的 entry 列表（例如读会话文件的回退路径），避免构造整棵 JSON 树。 */
-    fun userEntryIdForEdit(entries: List<JsonObject>, leafId: String?, timestamp: Long?): String? {
+    fun userEntryIdOnBranch(entries: List<JsonObject>, leafId: String?, timestamp: Long?): String? {
         if (leafId == null) return null
         val byId = HashMap<String, JsonObject>(entries.size)
         for (entry in entries) {

@@ -43,8 +43,8 @@ interface Props {
   scrollToFirstRequest?: number;
   previousUserMessageRequest?: number;
   nextUserMessageRequest?: number;
-  /** When set, every user message exposes an edit-and-resend button. */
-  onEditMessage?: (text: string, images: PromptImage[], timestamp: number) => void;
+  /** When set, every user message exposes a direct-fork button. */
+  onForkMessage?: (timestamp: number, images: PromptImage[]) => void;
   /** Ctrl+F find bar state; omitted when the host does not use search. */
   search?: SearchState;
   onSearchChange?: (next: SearchState) => void;
@@ -64,7 +64,7 @@ export function MessageList({
   scrollToFirstRequest = 0,
   previousUserMessageRequest = 0,
   nextUserMessageRequest = 0,
-  onEditMessage,
+  onForkMessage,
   search: searchState = EMPTY_SEARCH,
   onSearchChange,
   onSearchClose,
@@ -567,8 +567,8 @@ export function MessageList({
             thinkingLabel={thinkingLabel}
             searchHighlight={searchHighlight}
             searchActiveMessage={activeMatch?.messageId === message.id}
-            editable={message.role === "user" && Boolean(onEditMessage)}
-            onEditMessage={onEditMessage}
+            forkable={message.role === "user" && Boolean(onForkMessage)}
+            onForkMessage={onForkMessage}
           />
         ))}
         {connecting && (
@@ -626,9 +626,9 @@ interface MessageViewProps {
   searchHighlight: SearchHighlighter | null;
   /** True while the Ctrl+F cursor points at a match inside this message. */
   searchActiveMessage: boolean;
-  /** User message while edit-and-resend is available. */
-  editable: boolean;
-  onEditMessage?: (text: string, images: PromptImage[], timestamp: number) => void;
+  /** User message while direct fork is available. */
+  forkable: boolean;
+  onForkMessage?: (timestamp: number, images: PromptImage[]) => void;
 }
 
 function messageImages(blocks: readonly Block[]): PromptImage[] {
@@ -673,7 +673,7 @@ function findSkillInvocation(blocks: Block[]): {
   return skill ? { block, skill } : null;
 }
 
-function MessageView({ message, fileReferences, previousAssistantModel, tools, thinkingLabel, searchHighlight, searchActiveMessage, editable, onEditMessage }: MessageViewProps): JSX.Element {
+function MessageView({ message, fileReferences, previousAssistantModel, tools, thinkingLabel, searchHighlight, searchActiveMessage, forkable, onForkMessage }: MessageViewProps): JSX.Element {
   const { t } = useI18n();
   const showModel = message.role === "assistant" && message.model && message.model !== previousAssistantModel;
   const skillInvocation = message.role === "user" ? findSkillInvocation(message.blocks) : null;
@@ -737,17 +737,20 @@ function MessageView({ message, fileReferences, previousAssistantModel, tools, t
             />
           );
         })}
-        {editable && onEditMessage && (
+        {forkable && onForkMessage && (
           <button
             type="button"
-            className="card-copy message-user-edit"
-            title={t("editMessage")}
-            aria-label={t("editMessage")}
-            onClick={() => onEditMessage(userText, messageImages(message.blocks), message.timestamp)}
+            className="card-copy message-user-fork"
+            title={t("forkMessage")}
+            aria-label={t("forkMessage")}
+            onClick={() => onForkMessage(message.timestamp, messageImages(message.blocks))}
           >
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-              <path d="M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4z" />
-              <path d="m13.5 6.5 4 4" />
+              <circle cx="12" cy="18" r="3" />
+              <circle cx="6" cy="6" r="3" />
+              <circle cx="18" cy="6" r="3" />
+              <path d="M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9" />
+              <path d="M12 12v3" />
             </svg>
           </button>
         )}
@@ -927,8 +930,8 @@ function areMessageViewPropsEqual(previous: MessageViewProps, next: MessageViewP
     previous.toolStates !== next.toolStates ||
     previous.searchHighlight !== next.searchHighlight ||
     previous.searchActiveMessage !== next.searchActiveMessage ||
-    previous.editable !== next.editable ||
-    previous.onEditMessage !== next.onEditMessage
+    previous.forkable !== next.forkable ||
+    previous.onForkMessage !== next.onForkMessage
   ) {
     return false;
   }

@@ -54,14 +54,14 @@ class ClientMessageTest {
     }
 
     @Test
-    fun `edit_resend carries the edited prompt, images and target message timestamp`() {
+    fun `fork carries target message timestamp and images when entry id is omitted`() {
         val json = PiJson.parseToJsonElement(
-            """{"type":"edit_resend","message":"改一下","targetTimestamp":1723456789012,"images":[{"data":"AAAA","mimeType":"image/png"}]}""",
+            """{"type":"fork","targetTimestamp":1723456789012,"images":[{"data":"AAAA","mimeType":"image/png"}]}""",
         ).jsonObject
         val message = PiJson.decodeFromJsonElement(ClientMessage.serializer(), json)
 
-        assertEquals("edit_resend", message.type)
-        assertEquals("改一下", message.message)
+        assertEquals("fork", message.type)
+        assertEquals(null, message.entryId)
         assertEquals(1723456789012L, message.targetTimestamp)
         assertEquals("image/png", message.images.single().mimeType)
     }

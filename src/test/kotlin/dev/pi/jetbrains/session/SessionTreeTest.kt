@@ -336,7 +336,7 @@ class SessionTreeTest {
         )
 
     @Test
-    fun `edit target entry id is located by timestamp along the active branch`() {
+    fun `fork target entry id is located by timestamp along the active branch`() {
         // 两条分支：当前 leaf 在 a3 上，应跳过另一分支的 u2；按时间戳能定位到较早的 u1。
         val data = PiJson.parseToJsonElement(
             """
@@ -353,12 +353,12 @@ class SessionTreeTest {
             """.trimIndent(),
         ) as JsonObject
 
-        assertEquals("u1", SessionTree.userEntryIdForEdit(data, 101))
-        assertEquals("u3", SessionTree.userEntryIdForEdit(data, 104))
+        assertEquals("u1", SessionTree.userEntryIdOnBranch(data, 101))
+        assertEquals("u3", SessionTree.userEntryIdOnBranch(data, 104))
         // 给了时间戳却匹配不到时不乱选其他消息；无时间戳时退回最后一条用户消息。
-        assertEquals(null, SessionTree.userEntryIdForEdit(data, 999))
-        assertEquals("u3", SessionTree.userEntryIdForEdit(data, null))
-        assertEquals(null, SessionTree.userEntryIdForEdit(JsonObject(mapOf("leafId" to JsonPrimitive("missing"))), null))
+        assertEquals(null, SessionTree.userEntryIdOnBranch(data, 999))
+        assertEquals("u3", SessionTree.userEntryIdOnBranch(data, null))
+        assertEquals(null, SessionTree.userEntryIdOnBranch(JsonObject(mapOf("leafId" to JsonPrimitive("missing"))), null))
     }
 
     private fun decode(json: String): List<RpcSessionTreeNode> =

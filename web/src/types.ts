@@ -292,8 +292,6 @@ export type Outbound =
   | { type: "ready" }
   | { type: "start" }
   | { type: "prompt"; message: string; images?: PromptImage[]; streamingBehavior?: "steer" | "followUp" }
-  /** Fork before the edited user message, drop everything after it, then send the edited prompt. */
-  | { type: "edit_resend"; message: string; images?: PromptImage[]; targetTimestamp?: number }
   /** Shell escape like the pi TUI: `! cmd` runs in context, `!! cmd` excludes its output. */
   | { type: "bash"; id: string; command: string; excludeFromContext?: boolean }
   | { type: "abort_bash" }
@@ -310,7 +308,8 @@ export type Outbound =
   | { type: "get_tree" }
   | { type: "new_session" }
   | { type: "switch_session"; path: string; sessionId?: string }
-  | { type: "fork"; entryId: string; images?: PromptImage[] }
+  /** Fork directly by entryId, or resolve a branch user message by targetTimestamp when entryId is omitted. */
+  | { type: "fork"; entryId?: string; targetTimestamp?: number; images?: PromptImage[] }
   | { type: "copy_image"; images: PromptImage[] }
   | { type: "rename_session"; name: string; path?: string }
   | { type: "delete_session"; path: string }

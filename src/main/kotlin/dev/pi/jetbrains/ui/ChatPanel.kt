@@ -408,12 +408,6 @@ class ChatPanel(
                 val behavior = message.streamingBehavior?.takeIf { it == "steer" || it == "followUp" }
                 scope.launch { request { service.prompt(text, images, behavior) } }
             }
-            "edit_resend" -> {
-                val text = message.message.orEmpty()
-                if (text.isBlank() && message.images.isEmpty()) return
-                val images = message.images.map { RpcImage(data = it.data, mimeType = it.mimeType) }
-                scope.launch { editAndResend(text, images, message.targetTimestamp) }
-            }
             "abort" -> scope.launch { stopWithQueueRestore() }
             "send_queued" -> {
                 val entries = message.queued.filter { it.text.isNotBlank() }
@@ -468,8 +462,15 @@ class ChatPanel(
                 }
             }
             "fork" -> {
-                val entryId = message.entryId ?: return
-                scope.launch { changeSession("fork", message.images) { service.fork(entryId) } }
+                val targetTimestamp = message.targetTimestamp
+                scope.launch {
+                    val entryId = message.entryId ?: targetTimestamp?.let { currentBranchUserEntryId(it) }
+                    if (entryId == null) {
+                        if (targetTimestamp != null) bridge?.send(HostMessages.notice("no matching user message to fork"))
+                        return@launch
+                    }
+                    changeSession("fork", message.images) { service.fork(entryId) }
+                }
             }
             "rename_session" -> {
                 val name = message.name?.trim() ?: return
@@ -1071,36 +1072,11 @@ class ChatPanel(
     }
 
     /**
-     * 编辑一条用户消息并重新发送：先 fork 到该消息之前（丢弃它及其后的所有内容），
-     * 重新加载新分支的历史，再把编辑后的内容作为新的 prompt 发送。
-     */
-    private suspend fun editAndResend(text: String, images: List<RpcImage>, targetTimestamp: Long?) {
-        val activeBridge = bridge ?: return
-        val entryId = currentBranchUserEntryId(targetTimestamp)
-        if (entryId == null) {
-            activeBridge.send(HostMessages.notice("no matching user message to edit"))
-            return
-        }
-        val response = request { service.fork(entryId) } ?: return
-        if (!response.success) return
-        if (response.decodeDataAs<RpcForkResult>()?.cancelled == true) {
-            activeBridge.send(HostMessages.notice("session change was cancelled by an extension", level = "info"))
-            return
-        }
-        reloadTranscript("edit")
-        sendSessions()
-        sendTree()
-        sendModels()
-        sendThinkingLevels()
-        request { service.prompt(text, images) }
-    }
-
-    /**
-     * 当前分支上被编辑的用户消息 entry id（按 [timestamp] 定位，缺失时取最后一条用户消息）。
+     * 当前分支上目标用户消息的 entry id（按 [timestamp] 定位）。
      * `get_entries` 返回整棵会话树，从 leaf 沿 parentId 回溯即可得到当前分支；超大记录读不到时
      * 退回读取会话文件。
      */
-    private suspend fun currentBranchUserEntryId(timestamp: Long?): String? {
+    private suspend fun currentBranchUserEntryId(timestamp: Long): String? {
         val response = try {
             service.sessionEntries()
         } catch (_: PiRecordTooLargeException) {
@@ -1110,16 +1086,16 @@ class ChatPanel(
         }
         if (!response.success) return null
         val data = response.data as? JsonObject ?: return null
-        return SessionTree.userEntryIdForEdit(data, timestamp)
+        return SessionTree.userEntryIdOnBranch(data, timestamp)
     }
 
-    private fun userEntryIdFromFile(timestamp: Long?): String? {
+    private fun userEntryIdFromFile(timestamp: Long): String? {
         val path = service.status.value.sessionFile ?: return null
         val file = runCatching { java.nio.file.Paths.get(path) }.getOrNull() ?: return null
         if (!java.nio.file.Files.isRegularFile(file)) return null
         return runCatching {
             val tree = SessionTree.flattenFile(file)
-            SessionTree.userEntryIdForEdit(tree.entries, tree.leafId, timestamp)
+            SessionTree.userEntryIdOnBranch(tree.entries, tree.leafId, timestamp)
         }.getOrNull()
     }
 

@@ -827,8 +827,8 @@ it("renders a collapsible compaction card", () => {
   expect(view.getByText(/ship it/)).toBeDefined();
 });
 
-it("offers edit-and-resend on every user message", () => {
-  const onEditMessage = vi.fn();
+it("offers direct fork on every user message", () => {
+  const onForkMessage = vi.fn();
   const image = { data: "aGVsbG8=", mimeType: "image/png" };
   const messages: ChatMessage[] = [
     { id: "user-1", role: "user", blocks: [{ kind: "text", text: "first" }], timestamp: 1, streaming: false },
@@ -846,20 +846,20 @@ it("offers edit-and-resend on every user message", () => {
   ];
   const view = render(
     <MessageList messages={messages} tools={{}} loadingHistory={false} emptyHint="" thinkingLabel={null}
-      connecting={false} onEditMessage={onEditMessage} />,
+      connecting={false} onForkMessage={onForkMessage} />,
   );
 
-  const buttons = view.getAllByRole("button", { name: "Edit and resend message" });
+  const buttons = view.getAllByRole("button", { name: "Fork from this message" });
   expect(buttons).toHaveLength(2);
   fireEvent.click(buttons[0]!);
-  expect(onEditMessage).toHaveBeenLastCalledWith("first", [], 1);
+  expect(onForkMessage).toHaveBeenLastCalledWith(1, []);
   fireEvent.click(buttons[1]!);
-  expect(onEditMessage).toHaveBeenLastCalledWith("改一下", [image], 3);
+  expect(onForkMessage).toHaveBeenLastCalledWith(3, [image]);
 
   view.unmount();
-  const viewWithoutEdit = render(
+  const viewWithoutFork = render(
     <MessageList messages={messages} tools={{}} loadingHistory={false} emptyHint="" thinkingLabel={null}
       connecting={false} />,
   );
-  expect(viewWithoutEdit.queryByRole("button", { name: "Edit and resend message" })).toBeNull();
+  expect(viewWithoutFork.queryByRole("button", { name: "Fork from this message" })).toBeNull();
 });

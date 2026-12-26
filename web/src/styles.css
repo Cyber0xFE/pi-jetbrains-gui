@@ -1759,7 +1759,7 @@ mark.search-hit {
   top: 2px;
 }
 
-.message-user-edit {
+.message-user-fork {
   position: absolute;
   right: calc(100% + 45px);
   top: -4px;
@@ -1775,7 +1775,7 @@ mark.search-hit {
   pointer-events: auto;
 }
 
-.message-user-body .message-user-edit {
+.message-user-body .message-user-fork {
   right: calc(100% + 33px);
   top: 2px;
 }
@@ -2660,23 +2660,6 @@ mark.search-hit {
   padding: 5px 10px;
   border-top: 1px solid var(--border);
   font-size: 0.86em;
-}
-
-.edit-resend-bar {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 10px;
-  border-top: 1px solid var(--border);
-  background: var(--bg-soft);
-  font-size: 0.86em;
-}
-
-.edit-resend-hint {
-  flex: 1;
-  min-width: 0;
-  color: var(--fg-dim);
 }
 
 .message-queue-items {
