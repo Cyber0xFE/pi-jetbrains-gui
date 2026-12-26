@@ -760,7 +760,7 @@ describe("App", () => {
     expect((input as HTMLTextAreaElement).value).toBe("");
   });
 
-  it("opens the current session tree with /tree", async () => {
+  it("opens the user-message fork picker with /fork", async () => {
     render(<App />);
     await waitFor(() => expect(window.__piDeliver).toBeDefined());
 
@@ -779,28 +779,16 @@ describe("App", () => {
     );
 
     const input = (await screen.findByPlaceholderText(/Send a message to pi/)) as HTMLTextAreaElement;
-    fireEvent.change(input, { target: { value: "/tree" } });
+    fireEvent.change(input, { target: { value: "/fork" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
-    expect(await screen.findByRole("dialog", { name: "Session tree" })).toBeDefined();
+    expect(await screen.findByRole("dialog", { name: "Fork session" })).toBeDefined();
     expect(screen.getByText("hello")).toBeDefined();
-    // Non-user rows are collapsed by default; clicking the user message reveals them in place.
+    // Only user messages are fork points; assistant and tool rows are never shown.
     expect(screen.queryByText("assistant: hidden")).toBeNull();
     expect(screen.queryByText("[bash: hidden]")).toBeNull();
 
     fireEvent.click(screen.getByRole("option", { name: /hello/ }));
-    expect(screen.getByText("assistant: hidden")).toBeDefined();
-    expect(screen.getByText("[bash: hidden]")).toBeDefined();
-
-    fireEvent.click(screen.getByRole("option", { name: /hello/ }));
-    expect(screen.queryByText("assistant: hidden")).toBeNull();
-    expect(screen.queryByText("[bash: hidden]")).toBeNull();
-    // Clicking a row only expands/collapses; forking stays on the hover button.
-    expect(window.__piSent?.filter((message) => message.type === "fork")).toEqual([]);
-
-    const forkButtons = screen.getAllByRole("button", { name: "fork from here" });
-    expect(forkButtons).toHaveLength(1);
-    fireEvent.click(forkButtons[0]!);
     await waitFor(() =>
       expect(window.__piSent?.filter((message) => message.type === "fork")).toEqual([
         { type: "fork", entryId: "entry-1" },
@@ -824,7 +812,7 @@ describe("App", () => {
       },
     );
 
-    fireEvent.change(await screen.findByPlaceholderText(/Send a message to pi/), { target: { value: "/tree" } });
+    fireEvent.change(await screen.findByPlaceholderText(/Send a message to pi/), { target: { value: "/fork" } });
     fireEvent.keyDown(await screen.findByPlaceholderText(/Send a message to pi/), { key: "Enter" });
     fireEvent.click(await screen.findByRole("button", { name: "fork from here" }));
 

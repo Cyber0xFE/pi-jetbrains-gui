@@ -19,12 +19,12 @@ interface Props {
   onFork: (entryId: string, images: TreeEntry["images"]) => void;
 }
 
-type Tab = "sessions" | "tree";
+type Tab = "sessions" | "fork";
 
 /**
- * One dialog for the session list and the fork tree (plan M3.2 / M3.3). Sessions select via
- * `switch_session`; tree rows collapse to one row per user message, clicking a row expands the
- * assistant/tool rows underneath, and the row's hover button calls `fork` with its entry id.
+ * One dialog for the session list and forking (plan M3.2 / M3.3). Sessions select via
+ * `switch_session`; the fork tab lists only user messages, and clicking a row or its fork button
+ * calls `fork` with its entry id.
  */
 export function SessionDialog({
   sessions,
@@ -42,7 +42,6 @@ export function SessionDialog({
 }: Props): JSX.Element {
   const { t } = useI18n();
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const [renameTarget, setRenameTarget] = useState<SessionSummary | null>(null);
@@ -68,51 +67,13 @@ export function SessionDialog({
     [sessions, onDelete, openRename],
   );
 
-  const treeItems = useMemo<PickerItem[]>(() => {
-    const byId = new Map(tree.map((entry) => [entry.id, entry]));
-    const ownerCache = new Map<string, string | null>();
-
-    // Non-user rows belong to the nearest user message above them; they only show once that
-    // row is expanded, which keeps the default view at one row per fork point.
-    const userOwnerOf = (id: string): string | null => {
-      if (ownerCache.has(id)) return ownerCache.get(id) ?? null;
-      const seen = new Set<string>();
-      let current = byId.get(id)?.parentId ?? null;
-      while (current && !seen.has(current)) {
-        seen.add(current);
-        const ancestor = byId.get(current);
-        if (!ancestor) {
-          current = null;
-          break;
-        }
-        if (isUserRow(ancestor)) break;
-        current = ancestor.parentId ?? null;
-      }
-      const owner = current && byId.has(current) ? current : null;
-      ownerCache.set(id, owner);
-      return owner;
-    };
-
-    const hiddenRows = new Map<string, TreeEntry[]>();
-    for (const entry of tree) {
-      if (isUserRow(entry)) continue;
-      const owner = userOwnerOf(entry.id);
-      if (!owner) continue;
-      const owned = hiddenRows.get(owner);
-      if (owned) owned.push(entry);
-      else hiddenRows.set(owner, [entry]);
-    }
-
-    const items: PickerItem[] = [];
-    for (const entry of tree) {
-      if (!isUserRow(entry)) continue;
-      items.push(treeItem(entry, leafId, onFork, t));
-      if (!expanded.has(entry.id)) continue;
-      // Revealed rows sit directly under their fork point, ahead of later branches.
-      for (const hidden of hiddenRows.get(entry.id) ?? []) items.push(treeItem(hidden, leafId, onFork, t));
-    }
-    return items;
-  }, [tree, leafId, onFork, expanded]);
+  const treeItems = useMemo<PickerItem[]>(
+    () =>
+      tree
+        .filter(isUserRow)
+        .map((entry) => treeItem(entry, leafId, onFork, t)),
+    [tree, leafId, onFork, t],
+  );
 
   const items = tab === "sessions" ? sessionItems : treeItems;
   const submitRename = (): void => {
@@ -126,16 +87,16 @@ export function SessionDialog({
   return (
     <>
     <Picker
-      title={tab === "sessions" ? t("sessions") : t("sessionTree")}
+      title={tab === "sessions" ? t("sessions") : t("forkSession")}
       items={items}
-      scrollPosition={tab === "tree" ? "bottom" : "top"}
-      placeholder={tab === "sessions" ? t("filterSessions") : t("filterEntries")}
+      scrollPosition={tab === "fork" ? "bottom" : "top"}
+      placeholder={tab === "sessions" ? t("filterSessions") : t("filterForkMessages")}
       emptyText={
         loading
           ? t("loadingSessions")
           : tab === "sessions"
             ? t("noSessions")
-            : t("noEntries")
+            : t("noForkMessages")
       }
       actions={
         <>
@@ -152,10 +113,10 @@ export function SessionDialog({
           </button>
           <button
             type="button"
-            className={`button button-secondary button-icon ${tab === "tree" ? "button-tab-active" : ""}`}
-            onClick={() => setTab("tree")}
-            aria-label={t("sessionTree")}
-            title={t("sessionTree")}
+            className={`button button-secondary button-icon ${tab === "fork" ? "button-tab-active" : ""}`}
+            onClick={() => setTab("fork")}
+            aria-label={t("forkSession")}
+            title={t("forkSession")}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M6 3v12" />
@@ -193,16 +154,8 @@ export function SessionDialog({
           const session = sessions.find((candidate) => candidate.path === item.key);
           onSwitch(item.key, session?.id);
         } else {
-          // Clicking a user message expands/collapses it; forking only happens via the
-          // hover button so a mis-click on the row cannot fork the session.
           const entry = tree.find((candidate) => candidate.id === item.key);
-          if (!entry || !isUserRow(entry)) return;
-          setExpanded((previous) => {
-            const next = new Set(previous);
-            if (next.has(entry.id)) next.delete(entry.id);
-            else next.add(entry.id);
-            return next;
-          });
+          if (entry?.forkable) onFork(entry.id, entry.images);
         }
       }}
       onClose={onClose}
@@ -254,10 +207,7 @@ function isUserRow(entry: TreeEntry): boolean {
   return entry.type === "message" && entry.role === "user";
 }
 
-/**
- * Rows keep their depth; fork points expose a hover-only "fork from here" button, and clicking
- * a user message row expands or collapses the entries hidden underneath it.
- */
+/** Fork rows keep their branch depth and expose a "fork from here" action. */
 function treeItem(
   entry: TreeEntry,
   leafId: string | null,

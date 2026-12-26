@@ -19,7 +19,7 @@ function HistoryHarness({ history, initialValue = "" }: { history: string[]; ini
       commands={[]}
       files={[]}
       onCompact={() => undefined}
-      onOpenTree={() => undefined}
+      onOpenFork={() => undefined}
       pendingContexts={[]}
       onRemoveContext={() => undefined}
       images={[]}
@@ -45,7 +45,7 @@ it("opens pending images in a dismissible preview without removing them", () => 
       commands={[]}
       files={[]}
       onCompact={() => undefined}
-      onOpenTree={() => undefined}
+      onOpenFork={() => undefined}
       pendingContexts={[]}
       onRemoveContext={() => undefined}
       images={[{ data: "aGVsbG8=", mimeType: "image/png" }]}
@@ -65,7 +65,7 @@ it("opens pending images in a dismissible preview without removing them", () => 
   expect(onRemoveImage).not.toHaveBeenCalled();
 });
 
-it("offers /btw as a built-in command when the composer starts with /", () => {
+it("offers built-in commands when the composer starts with /", () => {
   const view = render(
     <Composer
       value="/"
@@ -77,7 +77,7 @@ it("offers /btw as a built-in command when the composer starts with /", () => {
       commands={[]}
       files={[]}
       onCompact={() => undefined}
-      onOpenTree={() => undefined}
+      onOpenFork={() => undefined}
       pendingContexts={[]}
       onRemoveContext={() => undefined}
       images={[]}
@@ -91,6 +91,8 @@ it("offers /btw as a built-in command when the composer starts with /", () => {
   const menu = view.getByRole("listbox", { name: "Slash commands" });
   expect(menu.textContent).toContain("/btw");
   expect(menu.textContent).toContain("Ask a side question without adding it to the session");
+  expect(menu.textContent).toContain("/fork");
+  expect(menu.textContent).not.toContain("/tree");
 });
 
 it("restores queued messages for editing with Alt+Up", () => {
@@ -106,7 +108,7 @@ it("restores queued messages for editing with Alt+Up", () => {
       commands={[]}
       files={[]}
       onCompact={() => undefined}
-      onOpenTree={() => undefined}
+      onOpenFork={() => undefined}
       pendingContexts={[]}
       onRemoveContext={() => undefined}
       images={[]}
@@ -138,7 +140,7 @@ it("tints the composer and shows a bash badge while the draft starts with !", ()
       commands={[]}
       files={[]}
       onCompact={() => undefined}
-      onOpenTree={() => undefined}
+      onOpenFork={() => undefined}
       pendingContexts={[]}
       onRemoveContext={() => undefined}
       images={[]}
@@ -166,7 +168,7 @@ it("keeps the normal composer chrome for a mid-text exclamation mark", () => {
       commands={[]}
       files={[]}
       onCompact={() => undefined}
-      onOpenTree={() => undefined}
+      onOpenFork={() => undefined}
       pendingContexts={[]}
       onRemoveContext={() => undefined}
       images={[]}
@@ -235,7 +237,7 @@ line draft"
       commands={[]}
       files={[]}
       onCompact={() => undefined}
-      onOpenTree={() => undefined}
+      onOpenFork={() => undefined}
       pendingContexts={[]}
       onRemoveContext={() => undefined}
       images={[]}
@@ -271,7 +273,7 @@ it("lists every pending editor context and removes only the clicked one", () => 
       commands={[]}
       files={[]}
       onCompact={() => undefined}
-      onOpenTree={() => undefined}
+      onOpenFork={() => undefined}
       pendingContexts={["src/a.kt:1-2", "src/b.kt:5"]}
       onRemoveContext={onRemoveContext}
       images={[]}

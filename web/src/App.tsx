@@ -23,7 +23,7 @@ import type { ChatState } from "./state/sessionReducer";
 const NOTICE_VISIBLE_MS = 30_000;
 
 type Dialog = "sessions" | null;
-type SessionDialogTab = "sessions" | "tree";
+type SessionDialogTab = "sessions" | "fork";
 
 /** One queued message taken back from pi for editing, with the queue it came from. */
 interface QueuedEntry {
@@ -406,7 +406,7 @@ function AppContent({ store, state }: { store: ChatStore; state: ChatState }): J
   }, []);
 
   const openSessions = useCallback(() => openSessionDialog("sessions"), [openSessionDialog]);
-  const openTree = useCallback(() => openSessionDialog("tree"), [openSessionDialog]);
+  const openFork = useCallback(() => openSessionDialog("fork"), [openSessionDialog]);
 
   const closeDialog = useCallback(() => setDialog(null), []);
 
@@ -666,7 +666,7 @@ function AppContent({ store, state }: { store: ChatStore; state: ChatState }): J
         commands={state.commands}
         files={state.files}
         onCompact={() => post({ type: "compact" })}
-        onOpenTree={openTree}
+        onOpenFork={openFork}
         pendingContexts={state.status.pendingContexts ?? []}
         onRemoveContext={(index) => post({ type: "remove_context", index })}
         images={images}

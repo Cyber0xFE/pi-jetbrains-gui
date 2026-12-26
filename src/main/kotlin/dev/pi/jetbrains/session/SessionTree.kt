@@ -60,8 +60,7 @@ private class TreeIndex {
  *
  * Indentation mirrors pi's interactive `/tree` view (`tree-selector.ts`): single-child chains
  * stay flat and depth only increases at real branch points (and the first generation after one).
- * Every entry is returned; the webview shows user messages by default and reveals the remaining
- * rows on demand per fork point.
+ * Every entry is returned; the webview's fork picker filters them to user messages.
  */
 object SessionTree {
     fun flatten(tree: List<RpcSessionTreeNode>, leafId: String?): List<FlatTreeEntry> {

@@ -19,7 +19,7 @@ interface Props {
   /** Project-relative files available for @ references. */
   files: string[];
   onCompact: () => void;
-  onOpenTree: () => void;
+  onOpenFork: () => void;
   /** Queued editor contexts (one preview per attached selection), oldest first. */
   pendingContexts?: string[];
   onRemoveContext: (index: number) => void;
@@ -37,7 +37,7 @@ interface Props {
 const MAX_SUGGESTIONS = 8;
 const BUILTIN_COMMANDS: SlashCommand[] = [
   { name: "compact", description: "Compact the session context", source: "built-in" },
-  { name: "tree", description: "Open the current session tree", source: "built-in" },
+  { name: "fork", description: "Fork from an earlier user message", source: "built-in" },
   { name: "btw", description: "Ask a side question without adding it to the session", source: "built-in" },
 ];
 
@@ -53,7 +53,7 @@ export function Composer({
   commands,
   files,
   onCompact,
-  onOpenTree,
+  onOpenFork,
   pendingContexts = [],
   onRemoveContext,
   images,
@@ -99,7 +99,7 @@ export function Composer({
   const availableCommands = useMemo(() => {
     const localizedBuiltins = BUILTIN_COMMANDS.map((command) => ({
       ...command,
-      description: command.name === "compact" ? t("compactDescription") : command.name === "tree" ? t("treeDescription") : t("thinkingDescription"),
+      description: command.name === "compact" ? t("compactDescription") : command.name === "fork" ? t("forkDescription") : t("thinkingDescription"),
     }));
     const names = new Set(commands.map((command) => command.name.toLowerCase()));
     return [...localizedBuiltins.filter((command) => !names.has(command.name.toLowerCase())), ...commands];
@@ -228,10 +228,10 @@ export function Composer({
         onCompact();
         return;
       }
-      if (command === "/tree") {
+      if (command === "/fork") {
         event.preventDefault();
         onChange("");
-        onOpenTree();
+        onOpenFork();
         return;
       }
     }
